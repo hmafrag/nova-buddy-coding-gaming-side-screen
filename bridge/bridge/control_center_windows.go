@@ -326,9 +326,9 @@ func ccPaintWindow(h uintptr) {
 	ccText(dc, "Bridge mood: "+mood, ccRect{769, 270, 997, 290}, ccInk, settingsFont, 0x24|0x8000)
 	ccText(dc, "Bridge state: "+state, ccRect{769, 294, 997, 314}, ccMuted, settingsFont, 0x24|0x8000)
 	live := strings.HasPrefix(get(), "LIVE ")
-	conn := "Garmin: waiting for connection"
+	conn := "Display: waiting for connection"
 	if live {
-		conn = "Garmin: live metrics"
+		conn = "Display: live metrics"
 	}
 	ccText(dc, conn, ccRect{769, 324, 997, 345}, func() uintptr {
 		if live {
@@ -351,7 +351,7 @@ func ccRecoveryPage() {
 	uiControl(9, "recstatus", "EDIT", "", wsChild|wsTab|0x00800000|0x00200000|0x0800|0x0004|0x0040, 200, 92, 530, 214, 0)
 	btn(9, "Refresh recovery", 200, 319, 165, 225)
 	btn(9, "Backup now", 375, 319, 165, 224)
-	btn(9, "Reconnect Garmin", 550, 319, 180, 223)
+	btn(9, "Reconnect display", 550, 319, 180, 223)
 	btn(9, "Open snapshots", 200, 359, 165, 226)
 	btn(9, "Open logs", 375, 359, 165, 203)
 	btn(9, "Export settings", 550, 359, 180, 227)

@@ -34,7 +34,7 @@ var autoCurrent, autoCommitted, autoListenBlocked bool // voiceMu
 var autoListenUntil, autoDeferUntil time.Time          // voiceMu
 var autoDeferReason string                             // voiceMu
 var autoInfo = "No spontaneous comment yet"
-var autoDecision = "Waiting for Garmin connection"
+var autoDecision = "Waiting for display connection"
 var autoTestInfo = "Not requested"
 var autoTestRequests = make(chan time.Time, 1)
 
@@ -148,7 +148,7 @@ func initVoice() {
 		voiceCfg.Enabled = false
 		voiceInfo = "Voice disabled: " + e.Error()
 	} else {
-		voiceInfo = "Waiting for Native Garmin Voice firmware"
+		voiceInfo = "Waiting for native display voice firmware"
 	}
 	_, e = os.Stat(voiceMutePath)
 	voiceMuted = !os.IsNotExist(e)
@@ -195,7 +195,7 @@ func voiceStatus() string {
 	} else if voiceMuted {
 		state = "Muted"
 	}
-	return fmt.Sprintf("%s | %s\nFixed clips: %s | Volume: %d | Legacy rate: %d | Heart speed: 0.95\nAudio: Garmin speaker (native + Heart; no PC playback)\nDynamic firmware ready: %t | Queue: %d/8\nSettings: %s\n%s\nEdit in NOVA Settings.", state, voiceInfo, voiceCfg.Language, voiceCfg.Volume, voiceCfg.Rate, dynamicReady, len(voiceJobs), voicePath, voiceTiming)
+	return fmt.Sprintf("%s | %s\nFixed clips: %s | Volume: %d | Legacy rate: %d | Heart speed: 0.95\nAudio: display speaker (native + Heart; no PC playback)\nDynamic firmware ready: %t | Queue: %d/8\nSettings: %s\n%s\nEdit in NOVA Settings.", state, voiceInfo, voiceCfg.Language, voiceCfg.Volume, voiceCfg.Rate, dynamicReady, len(voiceJobs), voicePath, voiceTiming)
 }
 func voiceMuteLabel() string {
 	voiceMu.Lock()
@@ -452,7 +452,7 @@ func nativePortTick(h syscall.Handle, ready, dynReady bool, last *string) {
 			return
 		}
 		if !ready {
-			r.result <- fmt.Errorf("Garmin firmware does not support native voice")
+			r.result <- fmt.Errorf("Display firmware does not support native voice")
 			return
 		}
 		if r.clip.samples > 0 {
@@ -500,7 +500,7 @@ func speakWindows(j voiceJob) (string, error) {
 		}
 	}
 	if queued, _ := dynamicQueue(); queued {
-		// v0.9.6: upload ahead into the firmware queue; completion is reported by the Garmin.
+		// v0.9.6: upload ahead into the firmware queue; completion is reported by the display.
 		err := playQueued(j.ctx, chunks, func(text string) (audioClip, error) {
 			if !agentCodingActive() {
 				return audioClip{}, fmt.Errorf("agent narration skipped outside coding mode")
@@ -512,7 +512,7 @@ func speakWindows(j voiceJob) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return fmt.Sprintf("Heart (%d narration parts played by Garmin)", len(chunks)), nil
+		return fmt.Sprintf("Heart (%d narration parts played by display)", len(chunks)), nil
 	}
 	// Synthesize the next clip during the current clip's playback. The same worker
 	// owns Heart and its cache, so there is never a competing TTS process or COM writer.
@@ -542,7 +542,7 @@ func speakWindows(j voiceJob) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return "Heart (all narration clips accepted by Garmin)", nil
+	return "Heart (all narration clips accepted by display)", nil
 }
 func speakSingleWindows(j voiceJob) (string, error) {
 	if j.dynamicText != "" {
@@ -572,7 +572,7 @@ func speakSingleWindows(j voiceJob) (string, error) {
 					case <-stop:
 						return "", fmt.Errorf("Bridge stopping")
 					}
-					return "Heart (accepted by Garmin)", nil
+					return "Heart (accepted by display)", nil
 				}
 				if !errors.Is(e, errDynamicUnsupported) || (j.p.key == "dynamic:manual" || strings.HasPrefix(j.p.key, "agent:") || isAutonomous(j)) {
 					return "", e
@@ -589,7 +589,7 @@ func speakSingleWindows(j voiceJob) (string, error) {
 	if e == nil {
 		guardListening(9 * time.Second)
 	}
-	return "Garmin fixed clip (queued)", e
+	return "Display fixed clip (queued)", e
 }
 func voiceWorker() {
 	defer wg.Done()
@@ -667,7 +667,7 @@ func voiceWorker() {
 			} else if cancelled != nil {
 				autoInfo = "Cancelled"
 			} else {
-				autoInfo = "Last accepted by Garmin: " + j.p.key + " | " + j.dynamicText
+				autoInfo = "Last accepted by display: " + j.p.key + " | " + j.dynamicText
 			}
 		}
 		if j.p.key == "auto:test" {

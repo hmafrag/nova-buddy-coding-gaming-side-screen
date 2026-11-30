@@ -12,7 +12,7 @@ import (
 	"unicode/utf8"
 )
 
-var errVoiceRejected = errors.New("Garmin voice busy, muted or unavailable")
+var errVoiceRejected = errors.New("Display voice busy, muted or unavailable")
 var errDynamicUnsupported = errors.New("dynamic voice firmware not detected; load v0.4.4a")
 
 type audioClip struct {
@@ -43,7 +43,7 @@ func validateSpeech(s string) (string, error) {
 	return s, nil
 }
 
-var errVoiceMuted = errors.New("Garmin is muted or its volume is 0")
+var errVoiceMuted = errors.New("Display is muted or its volume is 0")
 
 // firmwareVoiceError maps a firmware refusal; v0.9.6 firmware names mute explicitly.
 func firmwareVoiceError(out string) error {
@@ -206,7 +206,7 @@ func playQueued(ctx context.Context, chunks []string, prepare func(string) (audi
 		}
 		if st.Done-base >= sent || (st.Ready == 0 && st.Playing == 0) {
 			if st.Done-base < sent {
-				return fmt.Errorf("narration interrupted on Garmin (%d of %d clips played)", st.Done-base, sent)
+				return fmt.Errorf("narration interrupted on display (%d of %d clips played)", st.Done-base, sent)
 			}
 			return nil
 		}
@@ -214,7 +214,7 @@ func playQueued(ctx context.Context, chunks []string, prepare func(string) (audi
 			return e
 		}
 	}
-	return fmt.Errorf("narration completion not confirmed by Garmin")
+	return fmt.Errorf("narration completion not confirmed by display")
 }
 
 // Match complete acknowledgements, never an echoed command or a partial number.

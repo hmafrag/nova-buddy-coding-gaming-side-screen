@@ -416,7 +416,7 @@ func showSettings(owner uintptr, page int) {
 	ccCreateAbout()
 	pageTitle(1, "Voice & sound", "Heart stays local. Change volume and automatic speech alerts.")
 	checkbox(1, "voiceenabled", "Enable voice", settingsVoice.Enabled, 200, 96, 400)
-	number(1, "volume", "Garmin volume (0-100%)", strconv.Itoa(settingsVoice.Volume), 136)
+	number(1, "volume", "Display volume (0-100%)", strconv.Itoa(settingsVoice.Volume), 136)
 	label(1, "NOVA language (voice, jokes, replies)", 200, 174, 320, 24)
 	v := combo(1, "language", 530, 174, 150)
 	uiAdd(v, "English")
@@ -441,7 +441,7 @@ func showSettings(owner uintptr, page int) {
 	number(2, "conversation", "Conversation timeout (5-120 seconds)", strconv.Itoa(settingsListen.Conversation), 300)
 	number(2, "window", "Listen once timeout (3-20 seconds)", strconv.Itoa(settingsListen.Window), 342)
 	label(2, "A selected microphone is matched by name and Windows audio API.\r\nIf absent, NOVA will not switch to a different microphone.", 200, 398, 520, 55)
-	pageTitle(3, "Garmin & reactions", "Set thresholds and timing for NOVA's cosmetic responses.")
+	pageTitle(3, "Display & reactions", "Set thresholds and timing for NOVA's cosmetic responses.")
 	checkbox(3, "reactenabled", "Enable automatic reactions", settingsReact.Enabled, 200, 92, 500)
 	for i, v := range []struct {
 		k, t string
@@ -953,7 +953,7 @@ func settingsProc(h uintptr, m uint32, w, l uintptr) uintptr {
 			}
 		case 223:
 			recoveryReconnect.Store(true)
-			uiSet(settingsNotice, "Garmin reconnect requested; waits for current serial operation.")
+			uiSet(settingsNotice, "Display reconnect requested; waits for current serial operation.")
 		case 224:
 			select {
 			case recoverySnapshotRequest <- struct{}{}:
@@ -970,7 +970,7 @@ func settingsProc(h uintptr, m uint32, w, l uintptr) uintptr {
 			i := uiSelected(settingsControls["visevent"])
 			if i >= 0 && i < len(visualEffects) {
 				requestVisualEffect(i + 1)
-				uiSet(settingsNotice, "Effect requested on Garmin; waits for idle voice queue.")
+				uiSet(settingsNotice, "Effect requested on display; waits for idle voice queue.")
 			}
 		case 218:
 			if e := localMemory.configure(uiChecked(settingsControls["memenabled"]), uiText(settingsControls["memfavorite"])); e != nil {

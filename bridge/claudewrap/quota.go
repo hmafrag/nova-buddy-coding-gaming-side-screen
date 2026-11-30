@@ -26,7 +26,7 @@ type quotaFile struct {
 	Rate    map[string]*quotaWindow `json:"rate_limits"`
 }
 
-// Windows the Garmin displays. Others (overage, model scoped) are ignored.
+// Windows the NOVA display shows. Others (overage, model scoped) are ignored.
 var trackedWindows = []string{"five_hour", "seven_day"}
 
 type rawWindow struct {

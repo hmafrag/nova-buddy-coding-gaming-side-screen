@@ -1,9 +1,9 @@
-# 6. The Windows Bridge
+# 4. The Windows Bridge
 
 The Bridge is a single tray program. It finds the NOVA COM port by USB ID `1209:0002` and keeps the
 device up to date. It needs **no administrator rights**.
 
-## 6.1 Build
+## 4.1 Build
 
 From Linux/WSL or Windows with Go 1.23 or newer:
 
@@ -19,7 +19,7 @@ stdin and stdout straight through.
 
 `nova_windows_amd64.syso` holds the tray icon. It is linked in automatically.
 
-## 6.2 Install layout
+## 4.2 Install layout
 
 The Bridge looks for its helpers **next to its exe**, and for the voice lab **one folder up**:
 
@@ -27,12 +27,12 @@ The Bridge looks for its helpers **next to its exe**, and for the voice lab **on
 C:\NOVA\
 ├─ Bridge\
 │  ├─ NOVA-Bridge.exe
-│  ├─ NOVA-Claude-Wrapper.exe        (chapter 7)
+│  ├─ NOVA-Claude-Wrapper.exe        (chapter 5)
 │  ├─ PresentMon.exe                 (download, see 6.4)
 │  ├─ Prepare-Heart-Smart.py         (from bridge/bridge/)
 │  ├─ nova_danish_worker.py          (from bridge/bridge/, optional)
 │  └─ nova_plapre.py                 (from bridge/bridge/, optional)
-└─ VoiceLab\                         (contents of voicelab/ + models, chapter 8; env NOVA_VOICE_LAB overrides)
+└─ VoiceLab\                         (contents of voicelab/ + models, chapter 6; env NOVA_VOICE_LAB overrides)
 ```
 
 Settings and state live in `%LOCALAPPDATA%\NOVA Bridge\`:
@@ -45,7 +45,7 @@ Settings and state live in `%LOCALAPPDATA%\NOVA Bridge\`:
 | `weather.json` | `{"enabled": true, "city": "Odense"}`. The Bridge geocodes once and stores the coordinates |
 | `claude-quota.json` | Written by the Claude wrapper: percentages and reset times only |
 
-## 6.3 Autostart
+## 4.3 Autostart
 
 Add the Bridge to your **user's** Run key, not as admin:
 
@@ -55,7 +55,7 @@ New-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Na
 
 The settings window has a **"Use this build at startup"** button that does the same.
 
-## 6.4 FPS for Gaming / Arena mode
+## 4.4 FPS for Gaming / Arena mode
 
 Download `PresentMon.exe` (console version 2.x) from
 [GameTechDev/PresentMon releases](https://github.com/GameTechDev/PresentMon/releases) and put it next to
@@ -67,9 +67,9 @@ Add-LocalGroupMember -Group 'Performance Log Users' -Member $env:USERNAME   # el
 ```
 
 The Bridge uses one fixed ETW session called `NOVA-FPS`. At startup it removes stale `NOVA-FPS-<pid>`
-sessions left by older builds. See [lessons learned](11-lessons-learned.md#fps-disappeared) for why.
+sessions left by older builds. See [lessons learned](10-lessons-learned.md#fps-disappeared) for why.
 
-## 6.5 CPU and GPU temperatures (optional)
+## 4.5 CPU and GPU temperatures (optional)
 
 GPU load and temperature come from `nvidia-smi` if present. Windows does not expose CPU temperature to
 normal programs. `sensor/` holds a small helper built on
@@ -81,7 +81,7 @@ access needs a kernel driver.
 
 Without it, NOVA shows `--` for the CPU temperature and everything else works.
 
-## 6.6 Checking that it works
+## 4.6 Checking that it works
 
 `bridge.log` should show, within about 10 seconds of starting:
 
@@ -91,7 +91,13 @@ CLOCK ACK 1796037584,60,1
 WEATHER ACK 3,5,5,1
 ```
 
-If you see `Waiting for Garmin 1209:0002. Detach from WSL first.`, a USB device is still attached to
-WSL. Run `usbipd detach --busid …`.
+If you see `Waiting for the NOVA display (USB 1209:0002 or device.txt).`, the display is not connected,
+or it uses another USB ID. Put its COM port or USB ID in `device.txt` (next section).
 
-Next: [7. VS Code, Claude Code and Codex](07-vscode-agents.md)
+## 4.7 Choosing the display device
+
+By default the Bridge uses the first serial port with USB ID `1209:0002` (our test display). To use
+another device, write one line to `%LOCALAPPDATA%\NOVA Bridge\device.txt`: either a port (`COM7`) or a
+USB ID (`2E8A:000A`). Then restart the Bridge.
+
+Next: [5. VS Code, Claude Code and Codex](05-vscode-agents.md)

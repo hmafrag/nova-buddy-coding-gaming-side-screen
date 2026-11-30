@@ -4,7 +4,7 @@ NOVA has two halves that talk over one USB cable:
 
 | Half | Runs on | Language | Job |
 |---|---|---|---|
-| **Firmware** | Garmin nüvi 52 (ARM11, 32 MB RAM, 480×272 touch screen, speaker) | C, NuttX + LVGL 9.2 | Draws the face and the bars, animates, plays audio, handles touch |
+| **Display** | A small 480×272 screen with LVGL and USB serial (tested: ARM11, 32 MB RAM, NuttX) | C, LVGL 9.2 | Draws the face and the bars, animates, plays audio, handles touch |
 | **Bridge** | Windows PC | Go, plus small Python helpers for the voices | Watches the agents, sensors and games, makes speech, and sends everything as text commands |
 
 The device does not need the PC to stay alive. Without the Bridge it keeps animating. The clock keeps
@@ -27,24 +27,24 @@ Open-Meteo ───────────────────────
                                              │  "home metrics 23,52,31,…"
                                              │  "home voice begin … / chunk … / end"
                                              ▼  USB CDC-ACM (COMx)
-                                     NSH shell on the nüvi ──► LVGL UI thread
+                                     shell on the display ──► LVGL UI thread
                                              ▲
                                    "home buddyui poll" ◄── touch events
                                    (tap-to-stop, menu actions)
 ```
 
 Every command is a line of text on the NuttX shell (NSH), so you can drive NOVA by hand from any
-serial terminal. See [chapter 10](10-serial-protocol.md). The firmware never runs LVGL calls on the shell
+serial terminal. See [chapter 8](08-serial-protocol.md). The display never runs LVGL calls on the shell
 thread. Commands set "pending" values under a mutex, and the UI thread applies them on its next
 40 ms frame.
 
-## Firmware pieces
+## Display pieces
 
-All of them are in `firmware/nuvihome/`, and all are header-style so the port's build files don't change:
+All of them are in `display/face/`, and most are header-only C:
 
 | File | What |
 |---|---|
-| `nuvihome_main.c` | The port's launcher with NOVA added: face drawing, state machine, bars, shell commands |
+| `nuvihome_main.c` | The app: face drawing, state machine, bars, shell commands (device-specific part) |
 | `nova_motion.h` | Spring physics, reaction keyframes, hand gestures, hearts, confetti, FPS-drop detector |
 | `nova_agent_face.h` | Face styles: Claude, Codex, Gaming |
 | `nova_visual.h`, `nova_visual_ui.inc` | Themes, effects, bar layout and parsing of visual settings |
@@ -73,4 +73,4 @@ All of them are in `firmware/nuvihome/`, and all are header-style so the port's 
   update check talks only to `https://github.com/...`, and only for signed release assets.
 - Voices run on your own CPU or GPU. Nothing is sent to a speech service.
 
-Next: [2. Hardware](02-hardware.md)
+Next: [2. The display device](02-display-device.md)

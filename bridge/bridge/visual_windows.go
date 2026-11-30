@@ -253,7 +253,7 @@ func (v *visualLink) exchange(h syscall.Handle, kind, packed string) bool {
 		v.retry = time.Now().Add(10 * time.Second)
 		return false
 	}
-	setVisualStatus("Last accepted by Garmin: " + kind + " " + packed)
+	setVisualStatus("Last accepted by display: " + kind + " " + packed)
 	return true
 }
 func (v *visualLink) observe(now time.Time, activity string, fps int) {

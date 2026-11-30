@@ -9,7 +9,7 @@ __pycache__/
 .venv*/
 
 # Generated per user (see tools/make_voice_clips.py)
-firmware/nuvihome/nova_voice_clips.h
+display/face/nova_voice_clips.h
 
 # Never commit personal settings
 weather.json

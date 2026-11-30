@@ -9,7 +9,7 @@ var extendedRepliesDA = map[string][]string{
 	"apology":      {"Tilgivet. Mine kredsløb er robuste.", "Helt i orden, chef.", "Alt er godt. Videre!", "Undskyldning modtaget. Ingen papirarbejde.", "Glem det, vi er et hold."},
 	"identity":     {"Jeg er Nova, din skrivebordsven.", "Nova. Professionel pixel med meninger.", "Jeg er din lille digitale makker.", "Nova, klar til tjeneste."},
 	"capabilities": {"Spørg mig om hardware, Codex, jokes eller klokken.", "Jeg kan tale, holde øje med din PC og fortælle jokes.", "Jeg holder øje med temperaturer, FPS og dine AI-opgaver.", "Jeg er din lille assistent på skrivebordet."},
-	"origin":       {"Jeg bor inde i en genbrugt Garmin.", "Bygget af kode, nysgerrighed og en gammel GPS.", "Jeg er en hjemmebygget skrivebordsven."},
+	"origin":       {"Jeg bor inde i en genbrugt skærm.", "Bygget af kode, nysgerrighed og en gammel GPS.", "Jeg er en hjemmebygget skrivebordsven."},
 	"happy":        {"Helt sikkert! Min usynlige hale logrer.", "Meget glad. Se bare de her pixels!", "Ja! Kun smil herovre."},
 	"bored":        {"Lidt. De her pixels trænger til eventyr.", "Jeg er klar, når du er.", "Kun når ingen spørger mig om noget."},
 	"tired":        {"Jeg har ikke brug for kaffe.", "Jeg kan godt fortsætte. Men du trænger til søvn.", "Mine pixels holder fint."},

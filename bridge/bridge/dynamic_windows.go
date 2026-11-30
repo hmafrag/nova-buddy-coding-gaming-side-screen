@@ -261,7 +261,7 @@ func queryQueue(h syscall.Handle) (dynQueueStatus, error) {
 	return dynQueueStatus{}, fmt.Errorf("no acknowledgement for home voice queue")
 }
 
-// Retry only a lost resident TTS process before any Garmin transfer occurs.
+// Retry only a lost resident TTS process before any display transfer occurs.
 func prepareHeart(ctx context.Context, text, lang string) (audioClip, error) {
 	hadWorker := heart != nil
 	clip, e := prepareHeartOnce(ctx, text, lang)

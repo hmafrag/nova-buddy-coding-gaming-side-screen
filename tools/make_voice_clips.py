@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build firmware/nuvihome/nova_voice_clips.h, NOVA's built-in offline voice clips.
+"""Build display/face/nova_voice_clips.h, NOVA's built-in offline voice clips.
 
 The firmware plays these 33 short phrases on its own (without the PC Bridge), e.g. when
 Claude/Codex finish a task. The clips are not in this repository: generate them with a

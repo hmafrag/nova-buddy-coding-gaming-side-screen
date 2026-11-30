@@ -42,5 +42,5 @@ func personalityStatus() string {
 	info := personalityLoadInfo
 	personalityInfoMu.Unlock()
 	c, m, r := personality.snapshot(time.Now())
-	return fmt.Sprintf("Mood: %s (%s)\nPersonality: talk %d, humor %d, sarcasm %d, energy %d, initiative %d\n%s\nAutonomous speech: %s\nGarmin emotion: %s", m, r, c.Talk, c.Humor, c.Sarcasm, c.Energy, c.Initiative, info, autonomousStatus(), getEmotionInfo())
+	return fmt.Sprintf("Mood: %s (%s)\nPersonality: talk %d, humor %d, sarcasm %d, energy %d, initiative %d\n%s\nAutonomous speech: %s\nDisplay emotion: %s", m, r, c.Talk, c.Humor, c.Sarcasm, c.Energy, c.Initiative, info, autonomousStatus(), getEmotionInfo())
 }

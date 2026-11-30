@@ -9,7 +9,7 @@ func TestOverviewMetricsLive(t *testing.T) {
 	}
 }
 func TestOverviewMetricsDisconnected(t *testing.T) {
-	for _, s := range []string{"Waiting for Garmin", "LIVE COM15", "COM15: error"} {
+	for _, s := range []string{"Waiting for display", "LIVE COM15", "COM15: error"} {
 		m := parseOverviewMetrics(s)
 		if m.live || m.cpu != "--" || m.gpu != "--" || m.ram != "--" {
 			t.Fatal(m)

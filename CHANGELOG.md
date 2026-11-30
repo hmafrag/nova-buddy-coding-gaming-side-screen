@@ -1,6 +1,12 @@
 # Changelog
 
-Firmware versions are what runs on the nüvi. The Bridge is versioned alongside it.
+Display versions are what runs on the NOVA screen. The Bridge is versioned alongside it.
+
+## Unreleased
+- NOVA is now presented as display-agnostic: any LVGL screen with USB serial can be a NOVA display.
+  The tested NuttX device is a reference integration in `display/reference-nuttx/`.
+- Bridge: `device.txt` selects the display by COM port or USB ID (default `1209:0002`), and its
+  messages no longer name a specific device.
 
 ## v1.0 — Idle clock (2026-11-29)
 - The idle bar shows a large clock, the weekday and date (Danish with æøå via a generated Montserrat

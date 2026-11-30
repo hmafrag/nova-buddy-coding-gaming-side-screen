@@ -16,7 +16,7 @@ var mirrorWanted atomic.Bool
 var mirrorMu sync.Mutex
 var mirrorImage []byte
 var mirrorAt time.Time
-var mirrorMessage = "Waiting for Garmin"
+var mirrorMessage = "Waiting for display"
 
 func setMirror(b []byte, text string) {
 	mirrorMu.Lock()
@@ -127,7 +127,7 @@ func (m *mirrorLink) tick(h syscall.Handle) {
 		}
 		raw = append(raw, buf[:n]...)
 		if bytes.Contains(raw, []byte("NOVA ERROR:")) {
-			mirrorRetry("Garmin framebuffer unavailable; retrying")
+			mirrorRetry("Display framebuffer unavailable; retrying")
 			return
 		}
 		if i := bytes.Index(raw, []byte(mirrorEnd)); i >= 0 && bytes.Contains(raw[i:], []byte("\n")) {
@@ -206,7 +206,7 @@ func mirrorPopupShow(owner uintptr) {
 		}
 		mirrorPopupRegistered = true
 	}
-	h, _, _ := call(u, "CreateWindowExW", 0, uintptr(unsafe.Pointer(name)), ptr("NOVA | Garmin Screen"), 0x00CF0000, 150, 150, 740, 490, owner, 0, inst, 0)
+	h, _, _ := call(u, "CreateWindowExW", 0, uintptr(unsafe.Pointer(name)), ptr("NOVA | Screen mirror"), 0x00CF0000, 150, 150, 740, 490, owner, 0, inst, 0)
 	if h == 0 {
 		return
 	}
@@ -238,7 +238,7 @@ func mirrorPopupProc(h uintptr, m uint32, w, l uintptr) uintptr {
 			x := (r.Right - width) / 2
 			y := 12 + (r.Bottom-56-height)/2
 			if !mirrorFresh(time.Now(), at) || !ccMirrorDraw(dc, b, ccRect{x, y, x + width, y + height}) {
-				ccText(dc, "Waiting for verified Garmin screen", ccRect{12, 12, r.Right - 12, r.Bottom - 42}, ccInk, settingsFont, 0x25)
+				ccText(dc, "Waiting for verified display screen", ccRect{12, 12, r.Right - 12, r.Bottom - 42}, ccInk, settingsFont, 0x25)
 			}
 		}
 		ccText(dc, info+" | Read-only USB view", ccRect{12, r.Bottom - 35, r.Right - 12, r.Bottom - 8}, ccMuted, ccSmallFont, 0x24)

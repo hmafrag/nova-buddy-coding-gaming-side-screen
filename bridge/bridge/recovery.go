@@ -75,7 +75,7 @@ func (m *pulseMonitor) check(now time.Time, p recoveryPulse, valid bool) string 
 		return "UI heartbeat stalled"
 	}
 	if now.Sub(m.serialAt) > 180*time.Second {
-		return "Garmin worker stalled"
+		return "Display worker stalled"
 	}
 	return ""
 }

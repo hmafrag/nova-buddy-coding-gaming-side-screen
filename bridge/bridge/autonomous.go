@@ -246,7 +246,7 @@ func (a *autonomousEngine) commit(now time.Time, key string) {
 	}
 }
 
-// Content is kept short for Garmin's eight-second dynamic speech clip.
+// Content is kept short for the display's eight-second dynamic speech clip.
 // No new factual assertions, outcomes, errors, or hardware readings are invented;
 // numbers come only from fresh measurements (see autonomousTemplates).
 //
@@ -404,7 +404,7 @@ func (g autonomousGate) reason(now time.Time) string {
 	case g.muted:
 		return "Muted"
 	case !g.ready:
-		return "Dynamic Garmin voice not ready"
+		return "Dynamic display voice not ready"
 	case g.volume <= 0:
 		return "Volume is 0"
 	case g.pending > 0:

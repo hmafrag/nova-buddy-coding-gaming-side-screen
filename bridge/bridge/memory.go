@@ -345,7 +345,7 @@ func (m *memoryStore) status(now time.Time) (string, bool, string) {
 	defer m.mu.Unlock()
 	d := m.data
 	v := d.Days[now.Format("2006-01-02")]
-	s := fmt.Sprintf("Memory enabled: %t\r\nAccepted commands: %d\r\nConversation sessions: %d\r\nSpontaneous comments accepted by Garmin: %d\r\nObserved game sessions: %d\r\nLast observed game: %s\r\nDays retained: %d", d.Enabled, d.Commands, d.Conversations, d.Spontaneous, d.GameSessions, d.LastGame, len(d.Days))
+	s := fmt.Sprintf("Memory enabled: %t\r\nAccepted commands: %d\r\nConversation sessions: %d\r\nSpontaneous comments accepted by display: %d\r\nObserved game sessions: %d\r\nLast observed game: %s\r\nDays retained: %d", d.Enabled, d.Commands, d.Conversations, d.Spontaneous, d.GameSessions, d.LastGame, len(d.Days))
 	if v != nil {
 		s += "\r\nConnected today: " + minutesText(v.Connected) + "\r\nCoding today: " + minutesText(v.Coding)
 		if n, secs := topGame(v.Games); n != "" {

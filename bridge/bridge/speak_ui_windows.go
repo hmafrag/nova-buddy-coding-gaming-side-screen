@@ -25,7 +25,7 @@ func speakUIProc(h uintptr, m uint32, w, l uintptr) uintptr {
 			if err != nil {
 				call(u, "SetWindowTextW", speakLabel, ptr(err.Error()))
 			} else {
-				call(u, "SetWindowTextW", speakLabel, ptr("Queued. Listen to Garmin; see Voice status for progress."))
+				call(u, "SetWindowTextW", speakLabel, ptr("Queued. Listen to NOVA; see Voice status for progress."))
 			}
 			return 0
 		case 102:
@@ -78,7 +78,7 @@ func showSpeakWindow(owner uintptr) {
 	call(u, "SendMessageW", speakEdit, 0x00C5, 160, 0)
 	create("BUTTON", "Speak", 0x50010000, 16, 82, 110, 30, 101)
 	create("BUTTON", "Close", 0x50010000, 136, 82, 100, 30, 102)
-	speakLabel = create("STATIC", "Voice is generated locally and played through Garmin.", 0x50000000, 16, 122, 470, 48, 103)
+	speakLabel = create("STATIC", "Voice is generated locally and played through the NOVA display.", 0x50000000, 16, 122, 470, 48, 103)
 	if speakEdit == 0 || speakLabel == 0 {
 		call(u, "DestroyWindow", h)
 		msg("Cannot create voice controls")

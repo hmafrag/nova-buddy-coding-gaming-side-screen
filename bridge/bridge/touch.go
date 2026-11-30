@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// touchStop (v0.9.8): the user tapped NOVA while she spoke; the Garmin already
+// touchStop (v0.9.8): the user tapped NOVA while she spoke; the display already
 // stopped the audio, the Bridge drops the rest of that message.
 const touchStop = 5
 

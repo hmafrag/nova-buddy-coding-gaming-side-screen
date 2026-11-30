@@ -129,7 +129,7 @@ var (
 	mdDoublePunct = regexp.MustCompile(`([.,!?;:])[.,;:]+`)
 )
 
-// Limit the utterance to a short excerpt compatible with the eight-second Garmin clip.
+// Limit the utterance to a short excerpt compatible with the eight-second display clip.
 func agentExcerpt(s string) string {
 	s = agentNarration(s)
 	r := []rune(s)

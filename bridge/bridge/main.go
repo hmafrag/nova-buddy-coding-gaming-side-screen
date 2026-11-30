@@ -199,7 +199,16 @@ func main() {
 var portRE = regexp.MustCompile(`(?i)\bCOM[0-9]+\b`)
 
 func ports() ([]string, error) {
-	s, e := hidden("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", `$ErrorActionPreference='Stop'; Get-PnpDevice -PresentOnly -Class Ports | Where-Object { $_.InstanceId -match 'VID_1209&PID_0002' -and $_.Status -eq 'OK' } | ForEach-Object {$_.FriendlyName}`)
+	sel, _ := os.ReadFile(filepath.Join(root, "device.txt")) // optional, see device_select.go
+	fixed, id, e := parseDeviceSelection(string(sel))
+	if e != nil {
+		return nil, e
+	}
+	if fixed != "" {
+		return []string{fixed}, nil
+	}
+	// id is validated to VID_hhhh&PID_hhhh, so it is safe inside the command.
+	s, e := hidden("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", `$ErrorActionPreference='Stop'; Get-PnpDevice -PresentOnly -Class Ports | Where-Object { $_.InstanceId -match '`+id+`' -and $_.Status -eq 'OK' } | ForEach-Object {$_.FriendlyName}`)
 	if e != nil {
 		return nil, e
 	}
@@ -391,8 +400,8 @@ func worker() {
 		if e != nil {
 			set("USB detection failed: " + e.Error())
 		} else if len(ps) == 0 {
-			set("Waiting for Garmin 1209:0002. Detach from WSL first.")
-			setAutoDecision("Waiting for Garmin connection")
+			set("Waiting for the NOVA display (USB 1209:0002 or device.txt).")
+			setAutoDecision("Waiting for display connection")
 		} else {
 			for _, p := range ps {
 				h, e := openPort(p)
@@ -549,7 +558,7 @@ func runPort(h syscall.Handle, p string, reactions *reactionEngine, configInfo s
 	var quotaResetAt time.Time
 	gameExtrasReady := visualReady && command(h, "home visual gameextras status", "NOVA GAMEEXTRAS READY V1") == nil
 	var gameExtrasAt time.Time
-	// v1.0 idle clock: the Garmin RTC is not set, so the Bridge sends time + UTC offset.
+	// v1.0 idle clock: the device RTC is not set, so the Bridge sends time + UTC offset.
 	clockReady := visualReady && command(h, "home visual clock status", "NOVA CLOCK READY V1") == nil
 	weatherReady := visualReady && command(h, "home visual weather status", "NOVA WEATHER READY V1") == nil
 	var clockAt, weatherSentAt time.Time
@@ -560,18 +569,18 @@ func runPort(h syscall.Handle, p string, reactions *reactionEngine, configInfo s
 	touchReady := command(h, "home buddyui status", "NOVA TOUCH READY V1") == nil
 	touchWire := touchLink{}
 	mirrorWire := mirrorLink{}
-	setMirror(nil, "Waiting for Garmin screen")
-	defer setMirror(nil, "Garmin disconnected")
+	setMirror(nil, "Waiting for display screen")
+	defer setMirror(nil, "Display disconnected")
 	setVisualAvailable(visualReady)
 	defer setVisualAvailable(false)
 	if visualReady {
-		setVisualStatus("Garmin visual protocol V1 ready")
+		setVisualStatus("Display visual protocol V1 ready")
 	} else {
 		setVisualStatus("Legacy firmware: visual suite unavailable")
 	}
 	defer setVisualStatus("Not connected")
 	if moodReady {
-		setEmotionInfo("Garmin mood protocol V1 ready")
+		setEmotionInfo("Display mood protocol V1 ready")
 	} else {
 		setEmotionInfo("Firmware without mood protocol; existing animations retained")
 	}
@@ -588,7 +597,7 @@ func runPort(h syscall.Handle, p string, reactions *reactionEngine, configInfo s
 		}
 		pulseSerial()
 		if recoveryReconnect.Swap(false) {
-			set("Manual Garmin reconnect")
+			set("Manual display reconnect")
 			return
 		}
 		if c := appliedReactions.Load(); c != nil {
@@ -654,7 +663,7 @@ func runPort(h syscall.Handle, p string, reactions *reactionEngine, configInfo s
 					metricFailures++
 					set("Extended metrics ACK lost; retrying")
 					if metricFailures >= 2 {
-						recoveryLog("Garmin metrics ACK lost; reconnecting")
+						recoveryLog("Display metrics ACK lost; reconnecting")
 						return
 					}
 					if !wait(time.Second) {
@@ -915,7 +924,7 @@ func runPort(h syscall.Handle, p string, reactions *reactionEngine, configInfo s
 			case reactionFailure != "":
 				block = reactionFailure
 			case !dynReady:
-				block = "Dynamic Garmin voice not ready"
+				block = "Dynamic display voice not ready"
 			case state != "" && autonomousReactionPause(state, voiceReaction(vcfg, state, reason)) > 0:
 				block = "Automatic reaction: " + state
 			case len(events()) > 0:
@@ -975,7 +984,7 @@ func runPort(h syscall.Handle, p string, reactions *reactionEngine, configInfo s
 				e := command(h, w.text, w.ack)
 				moodWire.result(time.Now(), mood, e == nil)
 				if e == nil {
-					setEmotionInfo("Last accepted by Garmin: " + mood)
+					setEmotionInfo("Last accepted by display: " + mood)
 				} else {
 					setEmotionInfo("Mood sync retry: " + e.Error())
 				}
@@ -986,7 +995,7 @@ func runPort(h syscall.Handle, p string, reactions *reactionEngine, configInfo s
 		for {
 			pulseSerial()
 			if recoveryReconnect.Swap(false) {
-				set("Manual Garmin reconnect")
+				set("Manual display reconnect")
 				return
 			}
 			if touchReady {

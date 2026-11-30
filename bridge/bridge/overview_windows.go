@@ -21,7 +21,7 @@ type ccNavGroup struct {
 func ccNavGroups() []ccNavGroup {
 	return []ccNavGroup{
 		{"COMPANION", 83, []ccNavItem{{0, "Overview"}, {1, "Voice & Sound"}, {2, "Microphone"}, {6, "Personality"}, {8, "Visuals"}}},
-		{"DEVICE", 256, []ccNavItem{{3, "Garmin & Reactions"}, {4, "Gaming"}}},
+		{"DEVICE", 256, []ccNavItem{{3, "Display & Reactions"}, {4, "Gaming"}}},
 		{"SYSTEM", 339, []ccNavItem{{5, "System & Codex"}, {7, "Memory"}, {10, "Updates"}, {9, "Recovery & Backup"}}},
 	}
 }
@@ -44,14 +44,14 @@ func ccCreateAbout() {
 	pageTitle(12, "About NOVA", "Your independent, local digital companion.")
 	h := label(12, "NOVA  /  "+productVersion(updateVersion), 200, 102, 530, 34)
 	call(u, "SendMessageW", h, wmSetFont, ccTitleFont, 1)
-	rows := [][2]string{{"Windows Bridge", updateVersion}, {"Firmware compatibility", "v" + updateFirmware + " (target; not detected)"}, {"Supported hardware", "Garmin nuvi 52 / HWID 1613"}, {"Platform", "Windows x64"}, {"Distribution", "Private preview / planned freeware"}, {"Privacy", "Local settings and memory"}, {"Updates", "Optional, signed release packages"}}
+	rows := [][2]string{{"Windows Bridge", updateVersion}, {"Firmware compatibility", "v" + updateFirmware + " (target; not detected)"}, {"Supported hardware", "Display nuvi 52 / HWID 1613"}, {"Platform", "Windows x64"}, {"Distribution", "Private preview / planned freeware"}, {"Privacy", "Local settings and memory"}, {"Updates", "Optional, signed release packages"}}
 	for i, row := range rows {
 		y := 160 + i*42
 		ccSmallLabel(12, row[0], 200, y, 195, 22)
 		v := label(12, row[1], 402, y, 328, 25)
 		call(u, "SendMessageW", v, wmSetFont, ccValueFont, 1)
 	}
-	label(12, "Independent project. Not affiliated with Garmin. Built on the nuvi52-nuttx project by sjd1976.", 200, 474, 530, 49)
+	label(12, "Independent open-source project. Reference device: NuttX + LVGL (nuvi52-nuttx by sjd1976).", 200, 474, 530, 49)
 }
 func ccCard(i int, key, title string, rows []string) {
 	r := ccOverviewRects[i]
@@ -77,7 +77,7 @@ func ccCardValues(key string, values ...string) {
 
 func ccCreateOverview() {
 	pageTitle(0, "Overview", "Live status, performance and activity.")
-	ccCard(0, "ovconnection", "CONNECTION", []string{"Garmin", "Sensor", "Microphone", "Voice"})
+	ccCard(0, "ovconnection", "CONNECTION", []string{"Display", "Sensor", "Microphone", "Voice"})
 	ccCard(1, "ovhardware", "HARDWARE", []string{"CPU", "GPU", "RAM", "FPS"})
 	ccCard(2, "ovusage", "CODEX  /  REMAINING", []string{"5-hour", "Weekly", "Updated"})
 	ccCard(3, "ovactivity", "ACTIVITY", []string{"Mood", "Mode", "Game", "Channel"})

@@ -1,9 +1,9 @@
-# 10. Serial protocol reference
+# 8. Serial protocol reference
 
 NOVA speaks plain text on the NuttX shell. The port is a USB CDC-ACM serial port; baud rate is ignored.
 On Windows it is the COM port of USB `1209:0002` interface 0, and on Linux `/dev/ttyACM0`. Every command
 answers with one line that starts with `NOVA …` or `NOVA ERROR: …`. Each command group also has a
-`status` probe, so the Bridge can tell which firmware features exist before it uses them.
+`status` probe, so the Bridge can tell which display features exist before it uses them.
 
 Try it yourself: exit the Bridge, open the port in PuTTY or `screen`, and press Enter a few times.
 
@@ -49,10 +49,10 @@ Try it yourself: exit the Bridge, open the port in PuTTY or `screen`, and press 
 |---|---|
 | `home buddyui poll <mic 0\|1>` | Returns `NOVA TOUCH EVENT n`: 0 none, 1 listen, 2 wake toggle, 3 joke, 4 talk, 5 **stop speaking** |
 | `home buddyui mirror frame` | A 120×68 preview of the screen as hex rows (used by the Bridge's mirror window) |
-| `snap` | A full 480×272 screenshot as RLE+base64 rows. Decode with the port's `tools/nuvisnap.py` |
-| `echo t X Y > /dev/tsinject` | Inject a tap (the port's test driver). `s X1 Y1 X2 Y2` for a swipe |
+| `snap` | A full 480×272 screenshot as RLE+base64 rows. Test-device feature; decode with nuvi52-nuttx `tools/nuvisnap.py` |
+| `echo t X Y > /dev/tsinject` | Test-device feature: inject a tap. `s X1 Y1 X2 Y2` for a swipe |
 
-## Rules the firmware follows
+## Rules every NOVA display follows
 
 - No LVGL calls on the shell thread. Commands set pending values under `nova_stats_lock`, and the UI
   thread applies them.
@@ -60,4 +60,4 @@ Try it yourself: exit the Bridge, open the port in PuTTY or `screen`, and press 
 - An ACK is only sent for something that will really happen. A muted device answers `ERROR` to voice,
   it doesn't fake `QUEUED`.
 
-Next: [11. Lessons learned](11-lessons-learned.md)
+Next: [9. Port NOVA to your device](09-port-to-your-device.md)

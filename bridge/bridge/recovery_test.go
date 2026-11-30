@@ -52,7 +52,7 @@ func TestRecoveryPulseSerial(t *testing.T) {
 		if i < 37 && r != "" {
 			t.Fatal(r)
 		}
-		if i >= 37 && r != "Garmin worker stalled" {
+		if i >= 37 && r != "Display worker stalled" {
 			t.Fatal(r)
 		}
 	}
