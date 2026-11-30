@@ -44,7 +44,7 @@ func ccCreateAbout() {
 	pageTitle(12, "About NOVA", "Your independent, local digital companion.")
 	h := label(12, "NOVA  /  "+productVersion(updateVersion), 200, 102, 530, 34)
 	call(u, "SendMessageW", h, wmSetFont, ccTitleFont, 1)
-	rows := [][2]string{{"Windows Bridge", updateVersion}, {"Firmware compatibility", "v" + updateFirmware + " (target; not detected)"}, {"Supported hardware", "Display nuvi 52 / HWID 1613"}, {"Platform", "Windows x64"}, {"Distribution", "Private preview / planned freeware"}, {"Privacy", "Local settings and memory"}, {"Updates", "Optional, signed release packages"}}
+	rows := [][2]string{{"Windows Bridge", updateVersion}, {"Firmware compatibility", "v" + updateFirmware + " (target; not detected)"}, {"Supported hardware", "Any NOVA display (tested: NuttX reference)"}, {"Platform", "Windows x64"}, {"Distribution", "Open source (Apache-2.0)"}, {"Privacy", "Local settings and memory"}, {"Updates", "Optional, signed release packages"}}
 	for i, row := range rows {
 		y := 160 + i*42
 		ccSmallLabel(12, row[0], 200, y, 195, 22)

@@ -8,19 +8,31 @@ Everything runs locally. There is no cloud AI, no account and no paid voice serv
 sees your prompts or code.
 
 <p align="center">
-  <img src="docs/images/idle-clock-weather.png" width="480" alt="NOVA idle: face with clock, Danish date and weather">
+  <img src="docs/images/nova-demo.gif" width="480" alt="NOVA morphing from the idle clock to Claude thinking, Codex coding and gaming mode, then a victory jump with confetti">
 </p>
 
-| Claude is thinking | Codex is coding |
-|---|---|
-| <img src="docs/images/claude-thinking.png" width="400" alt="Amber Claude face with thinking dots and the quota bar"> | <img src="docs/images/codex-coding.png" width="400" alt="Green square Codex face with the quota bar"> |
-| **Gaming / Arena mode** | **Success: jump, confetti and an OK hand** |
-| <img src="docs/images/gaming-arena.png" width="400" alt="Calm gaming face with CPU, GPU, RAM and FPS bar"> | <img src="docs/images/reaction-success-ok.png" width="400" alt="Happy face with confetti and an OK hand gesture"> |
-| **Love reaction** | **Touch menu** |
-| <img src="docs/images/reaction-love.png" width="400" alt="Heart eyes with floating hearts"> | <img src="docs/images/touch-menu.png" width="400" alt="Interaction menu: Love, Joke, Dance, Celebrate, Talk, Gaming, Coding, Relax, Surprise"> |
+<p align="center">
+  <a href="https://github.com/hmafrag/nova-buddy-coding-gaming-side-screen/releases/latest"><img src="https://img.shields.io/github/v/release/hmafrag/nova-buddy-coding-gaming-side-screen?label=download" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0">
+  <img src="https://img.shields.io/badge/runs-100%25%20locally-2ea44f" alt="Runs 100% locally">
+  <img src="https://img.shields.io/badge/UI-LVGL%209-orange" alt="LVGL 9">
+</p>
 
-*Real 480×272 screenshots from our test display. CPU, GPU and quota numbers are demo values; the clock
-and weather are live.*
+| Idle: clock, date and weather | Claude is thinking |
+|---|---|
+| <img src="docs/images/idle-clock-weather.png" width="400" alt="NOVA idle: face with clock, Danish date and weather"> | <img src="docs/images/claude-thinking.png" width="400" alt="Amber Claude face with thinking dots and the quota bar"> |
+| **Codex is coding** | **Gaming / Arena mode** |
+| <img src="docs/images/codex-coding.png" width="400" alt="Green square Codex face with the quota bar"> | <img src="docs/images/gaming-arena.png" width="400" alt="Calm gaming face with CPU, GPU, RAM and FPS bar"> |
+| **Success: jump, confetti and an OK hand** | **Love reaction** |
+| <img src="docs/images/reaction-success-ok.png" width="400" alt="Happy face with confetti and an OK hand gesture"> | <img src="docs/images/reaction-love.png" width="400" alt="Heart eyes with floating hearts"> |
+
+<details><summary>Touch menu</summary>
+
+<img src="docs/images/touch-menu.png" width="400" alt="Interaction menu: Love, Joke, Dance, Celebrate, Talk, Gaming, Coding, Relax, Surprise">
+</details>
+
+*Real 480×272 captures from our test display. The GIF was assembled from frames captured on the device.
+CPU, GPU and quota numbers are demo values; the clock and weather are live.*
 
 ## What it does
 
