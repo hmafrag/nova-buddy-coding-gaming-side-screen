@@ -1,4 +1,4 @@
-# NOVA Buddy
+# Nova Buddy – Coding and Gaming Side Screen
 
 **A physical desk companion for AI coding agents.** NOVA is a small face on an old Garmin nüvi 52 sat-nav.
 It shows what Claude Code and Codex are doing in VS Code, reads their results aloud with a local voice, and
