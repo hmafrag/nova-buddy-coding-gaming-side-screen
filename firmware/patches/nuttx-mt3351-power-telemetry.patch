@@ -1,0 +1,58 @@
+diff --git a/arch/arm/src/mt3351/mt3351_power.c b/arch/arm/src/mt3351/mt3351_power.c
+index 1e511498a5..9ae7ccb097 100644
+--- a/arch/arm/src/mt3351/mt3351_power.c
++++ b/arch/arm/src/mt3351/mt3351_power.c
+@@ -55,6 +55,8 @@ struct pwr_s
+   int      bat_raw;                      /* last 4-sample reading */
+   int      bat_pct;                      /* shown charge, -1 = not yet */
+   int      chg_ma;
++  int      current_ma;
++  int      sense_mv;
+   bool     ext;
+   bool     key;
+   uint32_t presses;
+@@ -100,7 +102,7 @@ static int adc_mv(int ch, int mul)
+       leave_critical_section(flags);
+     }
+ 
+-  return (int)((2800u * (sum / 4) + 512) / 1023) * mul;
++  return (int)((2800u * sum * mul + 2046u) / 4092u);
+ }
+ 
+ /* Li-ion open-circuit voltage -> charge (approximate, aged cell). */
+@@ -154,7 +156,10 @@ static void bat_update(void)
+   int p;
+ 
+   g_pwr.bat_raw = b;
+-  g_pwr.chg_ma  = (s - b) * 5 > 0 ? (s - b) * 5 : 0;
++  g_pwr.sense_mv = s;
++  g_pwr.current_ma = (s - b) * 5;
++  g_pwr.chg_ma = g_pwr.current_ma > 0 ?
++                 g_pwr.current_ma : 0;
+ 
+   if (g_pwr.ext != last_ext)
+     {
+@@ -254,7 +259,7 @@ static int pwr_thread(int argc, FAR char *argv[])
+ 
+ static ssize_t pwr_read(FAR struct file *filep, FAR char *buf, size_t len)
+ {
+-  char tmp[128];
++  char tmp[192];
+   int n;
+ 
+   if (filep->f_pos > 0)
+@@ -264,10 +269,12 @@ static ssize_t pwr_read(FAR struct file *filep, FAR char *buf, size_t len)
+ 
+   n = snprintf(tmp, sizeof(tmp),
+                "bat_mv=%d bat_pct=%d ext=%d chg_ma=%d key=%d presses=%lu "
+-               "longs=%lu raw_mv=%d\n", g_pwr.bat_mv, g_pwr.bat_pct,
++               "longs=%lu raw_mv=%d current_ma=%d sense_mv=%d\n", g_pwr.bat_mv, g_pwr.bat_pct,
+                g_pwr.ext, g_pwr.chg_ma, g_pwr.key,
+                (unsigned long)g_pwr.presses, (unsigned long)g_pwr.longs,
+-               g_pwr.bat_raw);
++               g_pwr.bat_raw,
++               g_pwr.current_ma,
++               g_pwr.sense_mv);
+   if ((size_t)n > len)
+     {
+       n = len;

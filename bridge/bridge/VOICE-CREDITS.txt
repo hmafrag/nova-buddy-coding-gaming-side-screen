@@ -1,0 +1,24 @@
+NOVA Buddy - voice model credits
+
+English voice "Heart"
+  Kokoro-82M (hexgrad), voice af_heart - Apache-2.0. Run locally with kokoro-onnx.
+
+Danish voice (default since v0.9.6)
+  Plapre 3 (Danish text-to-speech) by syv.ai - https://syv.ai/produkter/plapre
+  Model: https://huggingface.co/syvai/plapre-3 - licensed CC BY 4.0
+  ONNX conversion: https://huggingface.co/elgehelge/plapre-onnx-web (CC BY 4.0),
+    pipeline ported from https://github.com/elgehelge/plapre-in-a-browser
+  Kanade 25 Hz codec (frothywater) - MIT; HiFT vocoder (CosyVoice 2) - Apache-2.0;
+    WavLM clone-encoder frontend (Microsoft) - MIT.
+  Modification by NOVA: the language model is dynamically quantized to int8
+  (model.int8.onnx) for CPU speed, and the voice is a speaker embedding cloned
+  from a Heart reference recording (heart-speaker.json).
+
+Optional, not used by default
+  Piper da_DK-talesyntese-medium (rhasspy) - CC0.
+  CoRal-project/roest-v3-chatterbox-500m (Danish Chatterbox) - OpenRAIL; base
+    ResembleAI Chatterbox - MIT. Outputs carry the Perth watermark.
+
+All synthesis runs locally on this PC. No cloud service is used.
+Selection: VoiceLab\danish-engine.txt = plapre-v3 | plapre | human | piper | heart
+           VoiceLab\danish-voice.txt  = heart | tor | ida | liv | ask | kaj

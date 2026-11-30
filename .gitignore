@@ -1,0 +1,19 @@
+# Build outputs and local state
+*.exe
+*.bin
+*.o
+*.a
+__pycache__/
+*.pyc
+*.log
+.venv*/
+
+# Generated per user (see tools/make_voice_clips.py)
+firmware/nuvihome/nova_voice_clips.h
+
+# Never commit personal settings
+weather.json
+voice.json
+claude-quota.json
+*.key
+*.pem
