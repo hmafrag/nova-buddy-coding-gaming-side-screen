@@ -8,7 +8,7 @@ static uint32_t vis_last_color[12];
 static void vis_part(unsigned i,int x,int y,int w,int h,uint32_t color){
  if(i>=12)return;
  if(vis_last_color[i]!=color){nova_paint(vis_parts[i],color);vis_last_color[i]=color;}
- nova_rect(vis_parts[i],x,y,w,h);nova_show(vis_parts[i],true);
+ nova_frect(vis_parts[i],x,y,w,h);nova_show(vis_parts[i],true);
 }
 static void vis_create(void){
  for(unsigned i=0;i<12;i++){vis_parts[i]=nova_shape(nova_face,0xffffff);vis_last_color[i]=0xffffff;nova_show(vis_parts[i],false);}

@@ -10,7 +10,7 @@ size, radius and colour can be animated. A 40 ms timer (`nova_blink()`) moves ev
 | **Idle** | Nothing to do | Theme colour and mood (happy, sleepy …). Breathing, blinking, Zzz when asleep |
 | **Claude** | A Claude session is active | Amber (`#e1ad87`), round eyes with glints, thinking dots |
 | **Codex** | A Codex session is active | Green (`#85d9b1`), square eyes, scan line while thinking |
-| **Gaming** | A game is detected (PresentMon or `games.json`), or chosen in the menu | Warm orange (`#ffb078`), calm half-lidded eyes. **Wins over Claude/Codex**: you're gaming |
+| **Gaming** | A game is detected (PresentMon or `games.json`) | Warm orange (`#ffb078`), calm half-lidded eyes. **Wins over Claude/Codex**: you're gaming |
 
 Switching faces does not cut. Width, height, corner radius and colour **spring** from one face to the
 next. Before v0.9.8, the theme and the agent face set the radius in two places and fought each other
@@ -30,8 +30,8 @@ It is tested on the host (`test_motion.c`).
 | Jump | Success / Celebrate | Squash, stretch, overshoot |
 | Shake | Error | Damped side-to-side |
 | Wince | FPS drop | Squeeze, red FPS number |
-| Love | Menu "Love" | Hearts instead of eyes, floating hearts |
-| Dance | Menu "Dance" | Procedural sway and music notes |
+| Love | Effect 7 (heart) | Hearts instead of eyes, floating hearts |
+| Dance | Music mode | Procedural sway and music notes |
 | Confetti | Achievement / "we won" | 16 pieces on a golden-angle spiral with gravity, 1.6 s |
 
 Hand gestures, drawn from rectangles: **stop** (tap while speaking), **wait** (agent needs input),
@@ -43,12 +43,15 @@ Hand gestures, drawn from rectangles: **stop** (tap while speaking), **wait** (a
 - **The device detects FPS drops itself.** A drop is FPS at least 35 % below the running average, with
   the average at 60 or more and an 8 s cool-down. The FPS number flashes red and NOVA winces.
 - A sweat drop appears at a GPU temperature of 85 °C or more.
-- The bottom bar shows CPU, CPU °C, GPU, GPU °C, RAM, FPS, VRAM, 1 % low and session time.
+- The right half shows the game name, the session timer, big FPS with the 1 % low, an FPS graph sampled
+  every 3 s, session average FPS, GPU peak and time played today. The bottom line shows CPU, CPU °C, GPU,
+  GPU °C, RAM and VRAM.
 
 ## 7.5 Idle clock and weather
 
-In idle mode the bottom bar shows a large clock, the weekday and date (Danish or English, following the
-voice language) and the weather: icon, temperature and today's high and low.
+In idle mode the right half shows a large clock, the weekday and date (Danish or English, following the
+voice language) and the weather: icon, temperature and today's high and low. Under them is **today**:
+time coded, jobs done, tokens and time played (`home visual daysum`).
 
 - **Time:** the Bridge sends `home visual clock <unix>,<utc-offset-min>,<lang>` at start and every 10
   minutes. The device's RTC is **not** used: on our unit it reported 2013. Between syncs the clock runs on
@@ -83,5 +86,18 @@ directions, a gestures board, an Arena board, and a tuning board for breathing a
 Iterating on the look in a browser takes minutes. Iterating on the device takes a build plus a RAM test. The
 mock-ups were made with a design tool's runtime, so they are not included. The screenshots in the README
 show the result.
+
+## 7.6 Half face, half information (v1.2)
+
+In coding, gaming and idle mode the face shrinks to 66 % and moves into the left half; the right half is a
+panel for that mode (token meter, game panel, or clock and today). Every face part goes through one
+transform (`nova_frect()` in `nova_tokens_ui.inc`), so springs, reactions and hands keep working, and
+the change eases in over a few frames.
+
+The small face is drawn in a **pixel style**: positions snap to a 4 px grid, corners are square,
+gradients and glints are off. The normal round face comes back in music mode.
+
+The touch buttons sit in a column at the far left (x 2–38) above the quota line, clear of the small
+face. They hide 5 s after the last touch unless auto-hide is switched off on the settings page.
 
 Next: [8. Serial protocol](08-serial-protocol.md)

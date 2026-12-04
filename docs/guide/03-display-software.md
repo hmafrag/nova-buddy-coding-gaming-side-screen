@@ -10,7 +10,9 @@ ties it to an app and a shell.
 | `nova_clock.h` | Calendar, Danish/English names, uptime clock, weather parsing | Yes |
 | `nova_visual.h`, `nova_dual.h`, `nova_emotion.h`, `nova_touch.h`, `nova_voice_codec.h` | Protocol parsing, themes, moods, touch mailbox, ADPCM decoder | Yes |
 | `nova_font_da14.inc`, `nova_font_da16.inc` | Montserrat with æøå for LVGL | Yes (LVGL) |
-| `nova_visual_ui.inc`, `nova_touch_ui.inc` | LVGL objects for bars and menus | LVGL |
+| `nova_codestats.h`, `nova_tokens.h`, `nova_gamepanel.h`, `nova_idlepanel.h` | Parsing and text for the coding stats, token meter, gaming panel and idle summary | Yes |
+| `nova_visual_ui.inc`, `nova_touch_ui.inc` | LVGL objects for bars, buttons and the settings page | LVGL |
+| `nova_codestats_ui.inc`, `nova_tokens_ui.inc`, `nova_gamepanel_ui.inc`, `nova_idlepanel_ui.inc` | The half-and-half layout, pixel style and the right-hand panels | LVGL |
 | `nova_native_voice.inc`, `nova_dynamic_voice.inc` | Built-in clips player, 4 × 64 KB streamed-speech queue | Needs a PCM output |
 | `nuvihome_main.c` | The app: face drawing (`nova_blink()`, 40 ms), state machine, bottom bars, `home …` shell commands | Tied to our test device |
 

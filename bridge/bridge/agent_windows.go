@@ -194,7 +194,13 @@ func agentWorker() {
 						sessionCodexState.update(q, time.Now(), "Live session")
 					}
 					if !ev.At.Before(started) {
-						pushAgent(c.turn.accept(ev))
+						e := c.turn.accept(ev)
+						if e.State != "" {
+							// v1.1: statistics see every event, in every mode.
+							e.Note = codingTracker.observe(e.Source, e.State, e.Begin, e.Ask, false, e.At, time.Now())
+							announceOutsideCoding(e)
+						}
+						pushAgent(e)
 					}
 				})
 				return nil

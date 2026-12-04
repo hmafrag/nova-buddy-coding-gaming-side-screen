@@ -6,11 +6,13 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -62,8 +64,42 @@ func closeHeart() {
 	heart = nil
 	close(h.done)
 	_ = h.input.Close()
+	// Kill the whole tree: the venv launcher, the real Python and the Danish
+	// GPU worker it started, so no model stays resident in VRAM or RAM.
+	kill := exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(h.cmd.Process.Pid))
+	kill.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
+	_ = kill.Run()
 	_ = h.cmd.Process.Kill()
 	_ = h.cmd.Wait()
+}
+
+// v1.0.1 gaming rule: while a game runs, NOVA generates no speech at all. The
+// resident TTS helper (Kokoro, Plapre, Danish Chatterbox on the GPU) is shut
+// down and only clips that are already finished (cache or firmware) can play.
+var errGamePaused = errors.New("voice generation paused while a game is running")
+
+func gameRunning() bool { _, game := activeGame(); return game != "" }
+
+// gameVoiceCheck is called by the voice worker (the owner of heart).
+// It returns the new paused state.
+func gameVoiceCheck(paused bool) bool {
+	if gameRunning() {
+		if !paused || heart != nil {
+			if heart != nil {
+				closeHeart()
+			}
+			recoveryLog("Game running: voice generation paused, TTS helper stopped (GPU/CPU free)")
+		}
+		return true
+	}
+	if paused {
+		recoveryLog("Game ended: voice generation resumed")
+		warm, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+		wl := currentVoiceConfig().Language
+		_, _ = prepareHeart(warm, novaText(wl, "Yes, boss?"), ownLang(wl))
+		cancel()
+	}
+	return false
 }
 func receiveHeart(ctx context.Context, h *heartProcess) (heartResponse, error) {
 	select {
@@ -156,6 +192,10 @@ func prepareHeartOnce(ctx context.Context, text, lang string) (audioClip, error)
 	key := lang + "\x00" + text
 	if clip, ok := audioCache[key]; ok {
 		return clip, nil
+	}
+	if gameRunning() {
+		closeHeart()
+		return audioClip{}, errGamePaused
 	}
 	if e = startHeart(ctx); e != nil {
 		return audioClip{}, e

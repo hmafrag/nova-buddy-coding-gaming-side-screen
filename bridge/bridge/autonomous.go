@@ -128,9 +128,8 @@ func (a *autonomousEngine) candidate(now time.Time, s autonomousSample, c person
 		a.completion = time.Time{}
 	}
 	ready := func(key string) bool { return a.per[key].IsZero() || now.Sub(a.per[key]) >= 10*time.Minute }
-	if v.SpeakAI && !a.completion.IsZero() && now.Sub(a.completion) >= 35*time.Second && (s.mode == "desktop" || s.mode == "coding-idle") && s.idle < 2*time.Minute && ready("coding_done") {
-		return "coding_done"
-	}
+	// v1.1: no spontaneous coding chatter. While you code, NOVA speaks only when an
+	// agent needs you, finished or failed (see codingVoice).
 	switch s.mode {
 	case "gaming":
 		if !v.SpeakGaming || s.idle >= 2*time.Minute {
@@ -148,29 +147,8 @@ func (a *autonomousEngine) candidate(now time.Time, s autonomousSample, c person
 		if now.Sub(a.since) >= 5*time.Minute && ready("gaming_ongoing") {
 			return "gaming_ongoing"
 		}
-	case "coding":
-		if !v.SpeakAI || s.idle >= 2*time.Minute {
-			return ""
-		}
-		if !a.started && now.Sub(a.since) <= 2*time.Minute && ready("coding_start") {
-			return "coding_start"
-		}
-		if !a.longSpoken && now.Sub(a.since) >= 5*time.Minute && ready("coding_long") {
-			return "coding_long"
-		}
-		if now.Sub(a.since) >= 2*time.Minute && ready("coding_ongoing") {
-			return "coding_ongoing"
-		}
-	case "coding-idle":
-		if !v.SpeakAI || s.idle >= 2*time.Minute {
-			return ""
-		}
-		if !a.started && ready("coding_ready") {
-			return "coding_ready"
-		}
-		if now.Sub(a.since) >= 5*time.Minute && ready("coding_ready") {
-			return "coding_ready"
-		}
+	case "coding", "coding-idle":
+		return ""
 	case "desktop":
 		if a.returned && now.Sub(a.returnedAt) < 2*time.Minute && s.idle < 30*time.Second && ready("return") {
 			return "return"

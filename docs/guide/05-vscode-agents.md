@@ -18,17 +18,21 @@ Claude Code and Codex tools already write to disk.
 | A turn starts or reasoning runs | `thinking` | Thinking dots (Claude) or a scan line (Codex) |
 | A tool or command runs | `coding` / `running` / `testing` | Focused face |
 | It asks you a question or a permission | `waiting` | "Wait" hand |
-| The turn ends cleanly | `success` | Jump + OK hand, and the answer is read aloud |
+| The turn ends cleanly | `success` | Jump + OK hand, and "Claude/Codex has finished" |
 | An error is reported | `error` | Shake + "no" hand |
 
 Which agent it was decides the face: Claude's is amber and round, Codex's is green and square. If a game
 is running, the Gaming face wins.
 
 The tailer is bounded: incomplete lines wait, and huge lines (tool output) are skipped without being kept
-in memory. **Narration uses only the final public assistant message.** Code blocks, tables, URLs and
-anything that looks like a credential are removed or the whole message is skipped
-(`sensitiveNarration`). It is a conservative filter, not a full DLP system. If you work on secrets, turn
-narration off in the settings.
+in memory. **Since v1.1 NOVA does not read agent answers aloud.** While an agent works it is silent; it
+says one short, fixed sentence when the agent needs you, has finished or has failed, and nothing while a
+game runs. The same events feed the coding statistics (`codingstats.go`): jobs done, approvals, waiting,
+errors and time worked, kept per day in `coding-stats.json`.
+
+The token meter (`tokens.go`) reads the `usage` numbers of each record: input, cache writes, cache reads
+and output for Claude (each message counted once), and the running total of Codex `token_count` events.
+Sub-agent logs count toward their parent session.
 
 ## 5.2 Quota bars: Claude
 
@@ -71,10 +75,10 @@ session logs is used as a fallback.
 The device can't open a connection to the PC, so the Bridge polls it: `home buddyui poll 0|1` returns
 `NOVA TOUCH EVENT n`. The events are:
 
-- listen
-- wake toggle
-- talk
-- joke
+- listen (tap MIC)
+- wake toggle (hold MIC, or "Hey Nova" on the settings page)
+- talk (double tap the face)
+- joke (no longer sent since v1.2.3, kept in the protocol)
 - **stop**: tap while speaking clears every queued sentence on both sides at once.
 
 ## 5.5 What NOVA never does

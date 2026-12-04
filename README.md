@@ -1,8 +1,8 @@
 # Nova Buddy – Coding and Gaming Side Screen
 
 **A small side screen with a face for your PC.** NOVA shows what Claude Code and Codex are doing in VS Code,
-reads their results aloud with a local voice, and shows your quota, hardware and game FPS. When nothing is
-happening, it turns into a clock with the weather.
+counts their jobs and tokens, tells you out loud when an agent needs you or is done, and shows your quota,
+hardware and game FPS. When nothing is happening, it shows the clock, the weather and a summary of your day.
 
 Everything runs locally. There is no cloud AI, no account and no paid voice service, and the screen never
 sees your prompts or code.
@@ -18,40 +18,42 @@ sees your prompts or code.
   <img src="https://img.shields.io/badge/UI-LVGL%209-orange" alt="LVGL 9">
 </p>
 
-| Idle: clock, date and weather | Claude is thinking |
+| Idle: clock, weather and your day | Coding: job stats and token meter |
 |---|---|
-| <img src="docs/images/idle-clock-weather.png" width="400" alt="NOVA idle: face with clock, Danish date and weather"> | <img src="docs/images/claude-thinking.png" width="400" alt="Amber Claude face with thinking dots and the quota bar"> |
-| **Codex is coding** | **Gaming / Arena mode** |
-| <img src="docs/images/codex-coding.png" width="400" alt="Green square Codex face with the quota bar"> | <img src="docs/images/gaming-arena.png" width="400" alt="Calm gaming face with CPU, GPU, RAM and FPS bar"> |
+| <img src="docs/images/idle-today.png" width="400" alt="Small pixel NOVA on the left; clock, date, weather and today's coded time, jobs, tokens and play time on the right; quota line at the bottom"> | <img src="docs/images/coding-tokens.png" width="400" alt="Codex face at work with typing keys; job counters on top; tokens per prompt, session, today and 7 days with an hourly chart"> |
+| **Gaming: session, FPS graph and hardware** | **Settings on the device** |
+| <img src="docs/images/gaming-panel.png" width="400" alt="Gaming face with headphones; game name, session timer, big FPS with 1% low, FPS graph, average FPS, GPU peak, played today; CPU, GPU, RAM and VRAM line"> | <img src="docs/images/settings-menu.png" width="400" alt="Settings page: light and volume, theme, auto-hide, Hey Nova, test sound, reset face, screen off"> |
 | **Success: jump, confetti and an OK hand** | **Love reaction** |
 | <img src="docs/images/reaction-success-ok.png" width="400" alt="Happy face with confetti and an OK hand gesture"> | <img src="docs/images/reaction-love.png" width="400" alt="Heart eyes with floating hearts"> |
 
-<details><summary>Touch menu</summary>
-
-<img src="docs/images/touch-menu.png" width="400" alt="Interaction menu: Love, Joke, Dance, Celebrate, Talk, Gaming, Coding, Relax, Surprise">
-</details>
-
-*Real 480×272 captures from our test display. The GIF was assembled from frames captured on the device.
-CPU, GPU and quota numbers are demo values; the clock and weather are live.*
+*Real 480×272 captures from our test display, with demo numbers. The GIF and the two reaction captures
+show the full-size face from v1.0; since v1.2 the coding, gaming and idle screens use the small pixel face
+on the left and information on the right.*
 
 ## What it does
 
-- **Four faces that morph into each other.** Idle follows the theme and mood, Claude is amber and round,
-  Codex is green and square, and Gaming is calm and focused. Shapes move on damped springs, not linear
-  tweens.
+- **Half face, half information.** In coding, gaming and idle mode a small, minimalist pixel-style NOVA
+  sits on the left and the right half shows what matters for that mode. A one-line bar at the bottom shows
+  the Claude and Codex quota (or the hardware while gaming).
+- **Four faces that morph into each other.** Idle follows the theme and mood, Claude is amber, Codex is
+  green, and Gaming wears headphones. Shapes move on damped springs, not linear tweens.
 - **It follows your agents.** Thinking, coding, running, waiting for input, success and error come from the
-  Claude Code and Codex session logs. Only coarse state and public assistant text are read, never prompts
-  or tool output.
-- **It talks.** Finished answers are read aloud with a local Kokoro "Heart" voice in English and a local
-  Chatterbox model in Danish. **Tap the screen while NOVA speaks** to stop the whole message.
+  Claude Code and Codex session logs. Only coarse state and token counters are read, never the text of
+  your prompts, the answers or tool output.
+- **Coding stats and a token meter.** Jobs done, approvals, waiting and errors, time worked, and tokens per
+  prompt, per session, today and over 7 days with an hourly chart for today.
+- **It talks only when it matters.** A short sentence when an agent needs you, has finished or has failed,
+  with a local Kokoro "Heart" voice in English or a local Chatterbox model in Danish. It stays quiet while
+  you game. **Tap the screen while NOVA speaks** to stop it.
 - **It reacts.** It jumps on success, shakes on errors, winces when FPS drops, shows heart eyes, dances,
   and makes hand gestures (stop, wait, no, OK).
-- **Bottom bar for each mode.** Coding mode shows the Claude and Codex 5-hour and weekly quota with reset
-  timers. Gaming mode shows CPU, GPU, RAM and FPS. Idle shows the clock, the date and the weather from
-  Open-Meteo (free, no key).
-- **Arena mode for games.** FPS is measured with PresentMon, and the display itself detects FPS drops.
-  A sweat drop appears when the GPU runs hot, and wins get confetti.
-- **Touch menu** with Love, Joke, Dance, Celebrate, Talk, mode switching and quick settings.
+- **Gaming screen.** Game name, how long you have played (since when, and today in total), big FPS with
+  the 1 % low, an FPS graph, session average FPS and GPU peak temperature. FPS is measured with PresentMon,
+  and the display itself detects FPS drops.
+- **Idle screen.** Clock, date and weather from Open-Meteo (free, no key), plus today's coded time, jobs
+  done, tokens and play time.
+- **Touch.** MIC, sound and settings buttons on the left, and a settings page for light, volume, theme,
+  auto-hide, "Hey Nova", a test sound, resetting the face and turning the screen off.
 
 ## How it fits together
 
@@ -110,7 +112,7 @@ Discussions.
 ## Repository layout
 
 ```
-display/face/             the NOVA face: LVGL C sources (springs, faces, bars, clock, voice, touch) + host tests
+display/face/             the NOVA face: LVGL C sources (springs, faces, panels, clock, voice, touch) + host tests
 display/reference-nuttx/  how we integrated it into our NuttX test device (install script, config, one patch)
 bridge/                   Windows Bridge (Go), Claude wrapper and status-line adapter, update publisher
 sensor/                   optional CPU/GPU temperature helper built on LibreHardwareMonitorLib

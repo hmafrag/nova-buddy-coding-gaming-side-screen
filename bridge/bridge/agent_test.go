@@ -13,7 +13,7 @@ import (
 func TestAgentCodex(t *testing.T) {
 	now := time.Now()
 	cases := []struct{ kind, payload, state, text string }{
-		{"event_msg", `{"type":"task_started"}`, "start", "Codex received your task."},
+		{"event_msg", `{"type":"task_started"}`, "start", ""},
 		{"response_item", `{"type":"reasoning","content":[{"type":"text","text":"private"}]}`, "thinking", ""},
 		{"response_item", `{"type":"message","role":"assistant","phase":"commentary","content":[{"type":"output_text","text":"I am checking the tests."}]}`, "coding", "I am checking the tests."},
 		{"response_item", `{"type":"message","role":"user","content":[{"type":"input_text","text":"secret prompt"}]}`, "", ""},
@@ -38,7 +38,7 @@ func TestAgentClaude(t *testing.T) {
 		{"assistant", `{"role":"assistant","content":[{"type":"tool_use","name":"AskUserQuestion","input":{"questions":[{"question":"Which design?"}]}}]}`, "waiting", "Which design?"},
 		{"assistant", `{"role":"assistant","stop_reason":"end_turn","content":[{"type":"text","text":"Done."}]}`, "complete", "Done."},
 		{"user", `{"role":"user","content":[{"type":"tool_result","content":"private"}]}`, "", ""},
-		{"user", `{"role":"user","content":"private prompt"}`, "start", "Claude received your task."},
+		{"user", `{"role":"user","content":"private prompt"}`, "start", ""},
 	}
 	for _, c := range cases {
 		line := fmt.Sprintf(`{"timestamp":%q,"type":%q,"message":%s}`, now.Format(time.RFC3339Nano), c.kind, c.msg)
@@ -156,11 +156,11 @@ func TestAgentLimitNotSuccess(t *testing.T) {
 func TestAgentFinalQuestionNotSuccess(t *testing.T) {
 	now := time.Now()
 	var turn agentTurn
-	turn.accept(agentEvent{"codex", "start", "Codex received your task.", now})
-	if e := turn.accept(agentEvent{"codex", "final", "Which option?", now}); e.State != "waiting" {
+	turn.accept(agentEvent{Source: "codex", State: "start", At: now})
+	if e := turn.accept(agentEvent{Source: "codex", State: "final", Text: "Which option?", At: now}); e.State != "waiting" {
 		t.Fatal(e)
 	}
-	if e := turn.accept(agentEvent{"codex", "complete", "", now}); e.State != "" {
+	if e := turn.accept(agentEvent{Source: "codex", State: "complete", At: now}); e.State != "" {
 		t.Fatal(e)
 	}
 }

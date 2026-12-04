@@ -49,7 +49,8 @@ All of them are in `display/face/`, and most are header-only C:
 | `nova_agent_face.h` | Face styles: Claude, Codex, Gaming |
 | `nova_visual.h`, `nova_visual_ui.inc` | Themes, effects, bar layout and parsing of visual settings |
 | `nova_clock.h`, `nova_font_da14/16.inc` | Idle clock and date, Danish/English names, weather icons, Montserrat with æøå |
-| `nova_touch.h`, `nova_touch_ui.inc` | Side buttons, menus, touch mailbox to the Bridge, tap-to-stop |
+| `nova_touch.h`, `nova_touch_ui.inc` | Side buttons, settings page, touch mailbox to the Bridge, tap-to-stop |
+| `nova_codestats*`, `nova_tokens*`, `nova_gamepanel*`, `nova_idlepanel*` | Coding stats, token meter, gaming panel, idle summary, half-and-half layout |
 | `nova_native_voice.inc`, `nova_voice_codec.h` | Built-in IMA-ADPCM clips and their player |
 | `nova_dynamic_voice.inc` | 4 × 64 KB gapless queue for speech streamed from the PC |
 | `nova_dual.h`, `nova_emotion.h`, `nova_mirror.h` | Quota parsing, moods, low-resolution screen mirror for the Bridge |
@@ -63,8 +64,11 @@ All of them are in `display/face/`, and most are header-only C:
 
 ## Privacy model (by design)
 
-- **No prompts, tool arguments, tool results or reasoning** are read for narration. Only the public
-  assistant message and coarse lifecycle events are used (`agent.go`).
+- **No prompts, tool arguments, tool results or reasoning** are read for narration. Only coarse
+  lifecycle events are used (`agent.go`). Since v1.1 NOVA does not read agent answers aloud at all; it
+  says a fixed sentence when an agent needs you, finishes or fails.
+- The token meter reads only the usage numbers in the session logs and whether a record starts a new
+  prompt. The text is never stored or sent anywhere (`tokens.go`).
 - Before speaking, text is stripped of code blocks, tables and URLs. Anything that looks like a secret
   (API keys, tokens, JWTs, "password", long base64 strings) is **not spoken at all**.
 - The Claude wrapper reads only the `rate_limit_event` from the VS Code extension's stream and stores

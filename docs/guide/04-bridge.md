@@ -44,6 +44,7 @@ Settings and state live in `%LOCALAPPDATA%\NOVA Bridge\`:
 | `visuals.json`, `personality.json`, `reactions.json`, `games.json` | What the settings window edits |
 | `weather.json` | `{"enabled": true, "city": "Odense"}`. The Bridge geocodes once and stores the coordinates |
 | `claude-quota.json` | Written by the Claude wrapper: percentages and reset times only |
+| `coding-stats.json`, `token-history.json`, `gaming-stats.json` | Today's coding statistics, daily token totals (40 days), today's play time |
 
 ## 4.3 Autostart
 

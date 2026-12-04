@@ -17,6 +17,9 @@ import (
 type agentEvent struct {
 	Source, State, Text string
 	At                  time.Time
+	Begin               bool // v1.1: a new user prompt started this turn
+	Ask                 bool // v1.1: a question / user-input tool is waiting for you
+	Note                statsResult
 }
 type agentRecord struct {
 	Type        string          `json:"type"`
@@ -226,7 +229,7 @@ func agentMessage(source, text, state string, at time.Time) agentEvent {
 	if strings.HasSuffix(clean, "?") {
 		state = "waiting"
 	}
-	return agentEvent{source, state, agentLongText(clean), at}
+	return agentEvent{Source: source, State: state, Text: agentLongText(clean), At: at}
 }
 
 // Only extract the explicit question field of a known user-input tool, never
@@ -256,7 +259,7 @@ func agentFailure(source, text string, at time.Time) agentEvent {
 			if source == "claude" {
 				name = "Claude"
 			}
-			return agentEvent{source, "warning", name + " has reached its usage limit.", at}
+			return agentEvent{Source: source, State: "warning", Text: name + " has reached its usage limit.", At: at}
 		}
 	}
 	return agentEvent{}
@@ -271,6 +274,7 @@ func (t *agentTurn) accept(e agentEvent) agentEvent {
 	case "start":
 		*t = agentTurn{}
 		e.State = "thinking"
+		e.Begin = true
 	case "warning", "error":
 		if t.failed {
 			return agentEvent{}
@@ -334,7 +338,7 @@ func decodeAgentRecord(source string, line []byte, now time.Time) (agentEvent, m
 		case "event_msg":
 			switch p.Type {
 			case "task_started", "turn_started":
-				return agentEvent{source, "start", "Codex received your task.", at}, nil
+				return agentEvent{Source: source, State: "start", At: at}, nil
 			case "task_complete", "turn_complete":
 				if fail := agentFailure(source, p.LastAgentMessage+" "+string(p.Message)+" "+string(p.Error)+" "+p.Text, at); fail.State != "" {
 					return fail, nil
@@ -342,7 +346,7 @@ func decodeAgentRecord(source string, line []byte, now time.Time) (agentEvent, m
 				if p.Status == "failed" || p.Status == "error" || p.Status == "cancelled" || p.Status == "interrupted" {
 					return ev("error"), nil
 				}
-				return agentEvent{source, "complete", agentLongText(p.LastAgentMessage), at}, nil
+				return agentEvent{Source: source, State: "complete", Text: agentLongText(p.LastAgentMessage), At: at}, nil
 			case "turn_aborted", "task_aborted", "turn_cancelled", "task_cancelled":
 				return ev("idle"), nil
 			case "error", "task_failed", "turn_failed":
@@ -360,6 +364,7 @@ func decodeAgentRecord(source string, line []byte, now time.Time) (agentEvent, m
 			case "function_call", "custom_tool_call":
 				if strings.EqualFold(p.Name, "request_user_input") {
 					e := ev("waiting")
+					e.Ask = true
 					e.Text = agentQuestion(p.Arguments)
 					return e, nil
 				}
@@ -371,7 +376,7 @@ func decodeAgentRecord(source string, line []byte, now time.Time) (agentEvent, m
 						return fail, nil
 					}
 					if p.Phase != "commentary" {
-						return agentEvent{source, "final", agentLongText(text), at}, nil
+						return agentEvent{Source: source, State: "final", Text: agentLongText(text), At: at}, nil
 					}
 					return agentMessage(source, text, "coding", at), nil
 				}
@@ -392,6 +397,7 @@ func decodeAgentRecord(source string, line []byte, now time.Time) (agentEvent, m
 			for _, b := range p.Content {
 				if b.Type == "tool_use" && b.Name == "AskUserQuestion" {
 					e := ev("waiting")
+					e.Ask = true
 					e.Text = agentQuestion(b.Input)
 					return e, nil
 				}
@@ -423,7 +429,7 @@ func decodeAgentRecord(source string, line []byte, now time.Time) (agentEvent, m
 			if json.Unmarshal(r.Message, &p) == nil && p.Role == "user" {
 				var s string
 				if json.Unmarshal(p.Content, &s) == nil {
-					return agentEvent{source, "start", "Claude received your task.", at}, nil
+					return agentEvent{Source: source, State: "start", At: at}, nil
 				}
 				var b []agentBlock
 				if json.Unmarshal(p.Content, &b) == nil {
@@ -434,7 +440,7 @@ func decodeAgentRecord(source string, line []byte, now time.Time) (agentEvent, m
 					}
 					for _, x := range b {
 						if x.Type == "text" {
-							return agentEvent{source, "start", "Claude received your task.", at}, nil
+							return agentEvent{Source: source, State: "start", At: at}, nil
 						}
 					}
 				}

@@ -97,32 +97,27 @@ func TestAutonomousIdleReturnSleep(t *testing.T) {
 	}
 }
 func TestAutonomousCodingAndCompletion(t *testing.T) {
+	// v1.1: no spontaneous coding chatter; agents announce themselves (codingVoice).
 	a := newAutonomous()
 	s := autonomousSample{mode: "coding", idleKnown: true}
 	a.observe(autoNow, s)
-	n := autoNow.Add(30 * time.Second)
-	autoAdvance(a, autoNow, n, s)
-	if k := a.candidate(n, s, personalityDefaults(), voiceDefaults()); k != "coding_start" {
-		t.Fatal(k)
+	for _, d := range []time.Duration{30 * time.Second, 5 * time.Minute, 20 * time.Minute} {
+		n := autoNow.Add(d)
+		autoAdvance(a, autoNow, n, s)
+		if k := a.candidate(n, s, personalityDefaults(), voiceDefaults()); k != "" {
+			t.Fatalf("coding chatter at %v: %s", d, k)
+		}
 	}
-	a.commit(n, "coding_start")
-	n = autoNow.Add(5 * time.Minute)
-	autoAdvance(a, autoNow.Add(30*time.Second), n, s)
-	if k := a.candidate(n, s, personalityDefaults(), voiceDefaults()); k != "coding_long" {
-		t.Fatal(k)
-	}
+	n := autoNow.Add(20 * time.Minute)
 	a.event(n, "codex", "success")
 	s.mode = "desktop"
-	autoAdvance(a, n, n.Add(34*time.Second), s)
-	if k := a.candidate(n.Add(34*time.Second), s, personalityDefaults(), voiceDefaults()); k != "" {
-		t.Fatal(k)
+	autoAdvance(a, n, n.Add(40*time.Second), s)
+	if k := autoKey(a, n.Add(40*time.Second), s); k == "coding_done" {
+		t.Fatal("completion is announced by the agent event, not repeated later")
 	}
-	if k := autoKey(a, n.Add(35*time.Second), s); k != "coding_done" {
+	s.mode = "coding-idle"
+	if k := a.candidate(n.Add(10*time.Minute), s, personalityDefaults(), voiceDefaults()); k != "" {
 		t.Fatal(k)
-	}
-	a.event(n.Add(36*time.Second), "codex", "coding")
-	if !a.completion.IsZero() {
-		t.Fatal("stale completion")
 	}
 }
 func TestAutonomousSettingsAndWarningGate(t *testing.T) {

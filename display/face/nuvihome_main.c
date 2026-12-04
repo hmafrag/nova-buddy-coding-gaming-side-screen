@@ -3313,6 +3313,9 @@ static void power_cb(lv_event_t *e)
 /* NOVA_REACTIVE_V035 */
 
 static lv_obj_t *nova_mouth;
+/* v1.2 face layout: scale (per mille) and pivot position; pixel style in coding mode. */
+static int nova_lay_s=1000,nova_lay_x=240,nova_lay_y=104;
+static bool nova_pixel,nova_compact;
 static void nova_set_face_color(uint32_t color);
 
 
@@ -3460,7 +3463,7 @@ static void nova_set_face_color(uint32_t color)
         {
           nova_paint(nova_ring[i],color);
           lv_obj_set_style_bg_grad_color(nova_ring[i],lv_color_hex(nova_visual_dim(color,72u)),0);
-          lv_obj_set_style_bg_grad_dir(nova_ring[i],LV_GRAD_DIR_VER,0);
+          lv_obj_set_style_bg_grad_dir(nova_ring[i],nova_pixel?LV_GRAD_DIR_NONE:LV_GRAD_DIR_VER,0);
         }
       if(nova_brow[i]) nova_paint(nova_brow[i],color);
     }
@@ -3519,6 +3522,15 @@ static uint32_t nova_reset_at;
 static int nova_mode_shown=-1;
 /* v1.0 idle clock: time, date and weather in the idle bar (set by the Bridge). */
 #include "nova_clock.h"
+/* v1.1 coding statistics line (top of the coding screen) and typing keys. */
+#include "nova_codestats.h"
+#include "nova_tokens.h"
+#include "nova_gamepanel.h"
+#include "nova_idlepanel.h"
+static struct nova_codestats nova_cs, nova_cs_pending;
+static bool nova_cs_received;
+static uint32_t nova_cs_at;                 /* tick when last received; 0 = never */
+static lv_obj_t *nova_cs_dot, *nova_cs_state, *nova_cs_time, *nova_cs_cdot[4], *nova_cs_count[4], *nova_key[7];
 #include "nova_font_da14.inc"
 #include "nova_font_da16.inc"
 static struct nova_time_sync nova_time, nova_time_pending;
@@ -3636,7 +3648,7 @@ static void nova_hw_update(const int *v)
       if(i>=6)
         {
           lv_obj_t *fill=nova_hw_fill[i-6];
-          if(fill) { lv_obj_set_width(fill,v[i]>0?100*v[i]/100:1);nova_show(fill,v[i]>0); }
+          if(fill) { lv_obj_set_width(fill,v[i]>0?(24*v[i]+99)/100:1);nova_show(fill,v[i]>0); }
         }
     }
 }
@@ -3666,53 +3678,73 @@ static lv_obj_t *nova_mode_bar(uint32_t color)
   lv_obj_set_size(bar,480,73);lv_obj_set_pos(bar,0,199);
   return bar;
 }
+#include "nova_tokens_ui.inc"
+#include "nova_gamepanel_ui.inc"
+#include "nova_idlepanel_ui.inc"
+#include "nova_codestats_ui.inc"
 static void nova_hw_create(void)
 {
   nova_idle_bar=nova_mode_bar(0x000000);
+  nova_ip_box_create();
   nova_idle_name=nova_hw_label(nova_idle_bar,"N O V A",0,26,480,false,0x82919b);
   nova_clk_time=nova_bar_label(nova_idle_bar,&lv_font_montserrat_24,0xf2f4f6,16,8);
   lv_obj_set_style_transform_scale(nova_clk_time,410,0);          /* ~38 px digits from the 24 px font */
   lv_obj_set_style_transform_pivot_x(nova_clk_time,0,0); lv_obj_set_style_transform_pivot_y(nova_clk_time,0,0);
   nova_clk_wday=nova_bar_label(nova_idle_bar,&nova_font_da14,0x9caab5,150,12);
   nova_clk_date=nova_bar_label(nova_idle_bar,&nova_font_da16,0xe6edf1,150,33);
-  nova_wx_sun=nova_bar_shape(nova_idle_bar,0xf4d477,LV_RADIUS_CIRCLE);
-  for(int i=0;i<4;i++) nova_wx_ray[i]=nova_bar_shape(nova_idle_bar,0xf4d477,1);
-  for(int i=0;i<3;i++) nova_wx_cloud[i]=nova_bar_shape(nova_idle_bar,0xd5dbe0,i==2?7:LV_RADIUS_CIRCLE);
-  for(int i=0;i<3;i++) nova_wx_drop[i]=nova_bar_shape(nova_idle_bar,0x8dd7f1,1);
-  nova_wx_temp=nova_bar_label(nova_idle_bar,&lv_font_montserrat_24,0xf2f4f6,396,10);
-  nova_wx_range=nova_bar_label(nova_idle_bar,&lv_font_montserrat_12,0x9caab5,396,42);
+  nova_wx_sun=nova_bar_shape(nova_wx_box,0xf4d477,LV_RADIUS_CIRCLE);
+  for(int i=0;i<4;i++) nova_wx_ray[i]=nova_bar_shape(nova_wx_box,0xf4d477,1);
+  for(int i=0;i<3;i++) nova_wx_cloud[i]=nova_bar_shape(nova_wx_box,0xd5dbe0,i==2?7:LV_RADIUS_CIRCLE);
+  for(int i=0;i<3;i++) nova_wx_drop[i]=nova_bar_shape(nova_wx_box,0x8dd7f1,1);
+  nova_wx_temp=nova_bar_label(nova_wx_box,&lv_font_montserrat_24,0xf2f4f6,396,10);
+  nova_wx_range=nova_bar_label(nova_wx_box,&lv_font_montserrat_12,0x9caab5,396,42);
   nova_show(nova_clk_time,false); nova_show(nova_clk_wday,false); nova_show(nova_clk_date,false);
   nova_show(nova_wx_temp,false); nova_show(nova_wx_range,false);
+  /* v1.2.1: hardware in one thin line: "CPU 34% 62°  GPU 97% 71°  RAM 58%  VRAM 72%".
+   * FPS and 1% low moved to the big number in the right half. */
   nova_gaming_bar=nova_mode_bar(0x161310);
-  nova_hw_label(nova_gaming_bar,"GAMING MODE",0,2,480,true,0xffb078);
-  const char *names[]={"CPU","CPU C","GPU","GPU C","RAM","FPS"};
-  for(int i=0;i<6;i++)
-    {
-      nova_hw_label(nova_gaming_bar,names[i],i*80,17,80,true,0xac9f95);
-      nova_hw_labels[i]=nova_hw_label(nova_gaming_bar,"N/A",i*80,32,80,false,0xe6edf1);
-    }
-  for(int i=0;i<3;i++) nova_game_extra_labels[i]=nova_hw_label(nova_gaming_bar,"--",i*160,54,160,true,0xd3c0ae);
+  lv_obj_set_size(nova_gaming_bar,480,24);lv_obj_set_pos(nova_gaming_bar,0,248);
+  {
+    static const int capx[3]={4,128,252};
+    static const char *const caps[3]={"CPU","GPU","RAM"};
+    for(int i=0;i<3;i++) nova_hw_label(nova_gaming_bar,caps[i],capx[i],5,34,true,0xac9f95);
+    static const int valx[5]={38,80,162,204,286};
+    for(int i=0;i<5;i++) nova_hw_labels[i]=nova_hw_label(nova_gaming_bar,"N/A",valx[i],5,42,true,0xe6edf1);
+  }
+  nova_game_extra_labels[0]=nova_hw_label(nova_gaming_bar,"--",340,5,136,true,0xd3c0ae);
+  nova_hw_labels[5]=nova_gm_fps_create();
+  nova_game_extra_labels[1]=nova_gm_low_create();
+  nova_game_extra_labels[2]=nova_hw_label(nova_gaming_bar,"",0,0,1,true,0x000000);
+  nova_show(nova_game_extra_labels[2],false);
+  /* v1.2: usage in one thin line: "CODEX 5H 42% [==] 7D 10% [=]  CLAUDE ..." */
   nova_coding_bar=nova_mode_bar(0x10181c);
-  nova_hw_label(nova_coding_bar,"CODING",200,2,80,true,0x82919b);
+  lv_obj_set_size(nova_coding_bar,480,24);lv_obj_set_pos(nova_coding_bar,0,248);
   for(int i=0;i<2;i++)
     {
       int x=i*240;
       uint32_t c=i==0?0x85d9b1:0xe1ad87;
-      nova_hw_label(nova_coding_bar,i==0?"CODEX":"CLAUDE",i==0?0:280,1,200,false,c);
+      nova_hw_label(nova_coding_bar,i==0?"CODEX":"CLAUDE",x+4,5,56,true,c);
       for(int j=0;j<2;j++)
         {
-          int k=i*2+j, left=x+j*120;
-          nova_hw_label(nova_coding_bar,j==0?"5H":"WEEK",left,20,60,true,0xa0adb4);
-          nova_hw_labels[6+k]=nova_hw_label(nova_coding_bar,"N/A",left+60,20,60,true,0xe6edf1);
+          int k=i*2+j, left=x+60+j*88;
+          nova_hw_label(nova_coding_bar,j==0?"5H":"7D",left,5,22,true,0xa0adb4);
+          nova_hw_labels[6+k]=nova_hw_label(nova_coding_bar,"N/A",left+22,5,38,true,0xe6edf1);
           lv_obj_t *track=nova_shape(nova_coding_bar,0x303638);
-          lv_obj_set_size(track,100,4);lv_obj_set_pos(track,left+10,39);
+          lv_obj_set_style_radius(track,0,0);
+          lv_obj_set_size(track,24,4);lv_obj_set_pos(track,left+62,10);
           nova_hw_fill[k]=nova_shape(nova_coding_bar,c);
-          lv_obj_set_size(nova_hw_fill[k],1,4);lv_obj_set_pos(nova_hw_fill[k],left+10,39);
+          lv_obj_set_style_radius(nova_hw_fill[k],0,0);
+          lv_obj_set_size(nova_hw_fill[k],1,4);lv_obj_set_pos(nova_hw_fill[k],left+62,10);
           nova_show(nova_hw_fill[k],false);
-          nova_reset_labels[k]=nova_hw_label(nova_coding_bar,"Reset --",left,49,120,true,0x9caab5);
+          nova_reset_labels[k]=nova_hw_label(nova_coding_bar,"",left,5,1,true,0x9caab5);
+          nova_show(nova_reset_labels[k],false);
         }
     }
   nova_show(nova_coding_bar,false);nova_show(nova_gaming_bar,false);
+  nova_cs_create();
+  nova_tok_create();
+  nova_gm_create();
+  nova_ip_create();
 }
 static void nova_update_mode(uint32_t now)
 {
@@ -3721,7 +3753,7 @@ static void nova_update_mode(uint32_t now)
     {
       nova_mode_shown=mode;
       nova_show(nova_idle_bar,mode==VA_DESKTOP);
-      nova_show(nova_coding_bar,mode==VA_CODING);
+      nova_show(nova_coding_bar,mode==VA_CODING || mode==VA_DESKTOP);   /* v1.2.2: usage line in idle too */
       nova_show(nova_gaming_bar,mode==VA_GAMING);
       nova_clk_next=0;
     }
@@ -3736,6 +3768,10 @@ static void nova_update_mode(uint32_t now)
       if(nova_game_extra_labels[i] && strcmp(lv_label_get_text(nova_game_extra_labels[i]),t))lv_label_set_text(nova_game_extra_labels[i],t);
     }
   }
+  nova_cs_update(now,mode==VA_CODING);
+  nova_tok_update(now);
+  nova_gm_update(now,mode==VA_GAMING);
+  nova_ip_update(now,mode==VA_DESKTOP);
   if(mode!=VA_CODING) return;
   static int last[4]={-2,-2,-2,-2};
   for(int i=0;i<4;i++)
@@ -3772,6 +3808,10 @@ static void nova_apply_stats(void)
   if(nova_reset_received){memcpy(nova_resets,nova_reset_pending,sizeof(nova_resets));nova_reset_at=now;nova_reset_received=false;}
   if(nova_time_received){nova_time=nova_time_pending;nova_time_received=false;nova_clk_next=0;}
   if(nova_wx_received){nova_wx=nova_wx_pending;nova_wx_received=false;nova_clk_next=0;}
+  if(nova_ds_received){nova_ds=nova_ds_pending;nova_ds_at=now?now:1u;nova_ds_received=false;}
+  if(nova_gm_received){nova_gm=nova_gm_pending;nova_gm_at=now?now:1u;nova_gm_received=false;}
+  if(nova_tok_received){nova_tok=nova_tok_pending;nova_tok_at=now?now:1u;nova_tok_received=false;}
+  if(nova_cs_received){nova_cs=nova_cs_pending;nova_cs_at=now?now:1u;nova_cs_received=false;}
   if(nova_game_extra_received){memcpy(nova_game_extra,nova_game_extra_pending,sizeof(nova_game_extra));nova_game_extra_at=now;nova_game_extra_received=false;}
   unsigned frame=(vis_clock_ms()-vis_audio_start)/40u;
   vis_audio_level=frame<vis_envelope_n?vis_envelope[frame]:0;
@@ -3822,7 +3862,7 @@ static void nova_touch_cb(lv_event_t *ev)
         uint32_t now=lv_tick_get();lv_indev_t *in=lv_indev_active();lv_point_t pt={nt_x,nt_y};if(in)lv_indev_get_point(in,&pt);
         int gesture=nt_face_valid?nt_gesture(pt.x-nt_x,pt.y-nt_y,nt_tap_at&&now-nt_tap_at<350u):NT_TAP;
         if(gesture==NT_LEFT)nt_theme_next();else if(gesture==NT_RIGHT)nt_mood=(nt_mood<0?0:(nt_mood+1)%9);
-        else if(gesture==NT_UP)nt_menu_show(1);else if(gesture==NT_DOWN)nt_menu_show(2);
+        else if(gesture==NT_UP){}else if(gesture==NT_DOWN)nt_menu_show(1);   /* v1.2.3: no + menu */
         else if(nv_stop_speech()){nt_post_ui(NT_STOP);nova_react_start(NR_STOP,now);nova_gesture_start(NG_STOP,now);nt_tap_at=0;}
         else {nv_on_tap(now);if(gesture==NT_DOUBLE){nt_post_ui(NT_TALK);nt_tap_at=0;}else nt_tap_at=now;}
       }
@@ -3981,12 +4021,13 @@ static void nova_blink(lv_timer_t *timer)
     int theme_r=tr==255u?60:(int)tr;     /* 60 >= half of any eye: drawn as a circle */
     int er=nova_limit(nova_spring_step(&nova_sp_er,agent_style?agent_style->eye_radius:theme_r,steps),0,60);
     int pr=nova_limit(nova_spring_step(&nova_sp_pr,agent_style?agent_style->pupil_radius:theme_r,steps),0,60);
+    er=nova_pixel?0:er*nova_lay_s/1000; pr=nova_pixel?0:pr*nova_lay_s/1000;
     if(er!=nova_eye_r_shown){for(int i=0;i<2;i++)lv_obj_set_style_radius(nova_ring[i],er,0);nova_eye_r_shown=er;}
     if(pr!=nova_pupil_r_shown){for(int i=0;i<2;i++)lv_obj_set_style_radius(nova_iris[i],pr,0);nova_pupil_r_shown=pr;}
-    int feature=agent_codex?1:0;
+    int feature=(agent_codex?1:0)|(nova_pixel?2:0);
     if(feature!=nova_feature_shown)
       {
-        int feature_radius=agent_codex?3:LV_RADIUS_CIRCLE;
+        int feature_radius=nova_pixel?0:agent_codex?3:LV_RADIUS_CIRCLE;
         for(int i=0;i<2;i++)
           { lv_obj_set_style_radius(nova_brow[i],feature_radius,0); lv_obj_set_style_radius(nova_browcut[i],feature_radius,0); }
         lv_obj_set_style_radius(nova_mouth,feature_radius,0);
@@ -4021,6 +4062,8 @@ static void nova_blink(lv_timer_t *timer)
     }
   unsigned react_amount=nova_visual_motion(&vis_cfg)?50u+nova_visual_motion(&vis_cfg)/2u:0u;
   struct nova_pose pose=nova_reaction_pose(nova_react_kind,now-nova_react_at,react_amount);
+  /* v1.2: coding mode = half NOVA (small pixel face, left), half info (right). */
+  nova_layout_step(nova_mode_shown);
   int ph=(int)((now-nova_start)%4400u);
   int y=91+nova_lift+pose.dy+(ph<2200?ph:4400-ph)*(int)motion/36000;
   int h=nova_limit(nova_h*open/100*pose.sy/100,5,90);
@@ -4038,31 +4081,31 @@ static void nova_blink(lv_timer_t *timer)
           if(hsz>2)
             {
               int o=hsz*35/100;
-              nova_rect(nova_heart[i][0],x-o,y-o+4,hsz,hsz);
-              nova_rect(nova_heart[i][1],x+o,y-o+4,hsz,hsz);
-              nova_rect(nova_heart[i][2],x,y+4,hsz,hsz);
+              nova_frect(nova_heart[i][0],x-o,y-o+4,hsz,hsz);
+              nova_frect(nova_heart[i][1],x+o,y-o+4,hsz,hsz);
+              nova_frect(nova_heart[i][2],x,y+4,hsz,hsz);
             }
           nova_show(nova_cheek[i],true);
-          nova_rect(nova_cheek[i],x+(i==0?-43:43),y+43,28,8);
+          nova_frect(nova_cheek[i],x+(i==0?-43:43),y+43,28,8);
           continue;
         }
       for(int k=0;k<3;k++) nova_show(nova_heart[i][k],false);
       nova_show(nova_ring[i],true);
       int eh=idle_act && vis_idle_kind==0 && i==0 && now-vis_idle_at<500u?5:h;
-      nova_rect(nova_ring[i],x,y,ew,eh);
+      nova_frect(nova_ring[i],x,y,ew,eh);
       bool visible=eh>15;
       nova_show(nova_iris[i],visible);
       int gl_x=0,gl_y=0,gl_s=0;      /* pupil centre and size for the glints */
       if(visible)
         {
-          if(happy && !(nova_touching&&vis_cfg.v[V_TOUCH])) nova_rect(nova_iris[i],x,y+h/3,ew-15,h-12);
+          if(happy && !(nova_touching&&vis_cfg.v[V_TOUCH])) nova_frect(nova_iris[i],x,y+h/3,ew-15,h-12);
           else if(agent_style)
             {
               int pw=agent_style->pupil_w;
               int pupil_h=nova_limit(agent_style->pupil_h,8,h-8);
               int gx=nova_limit(nova_gx,-(ew-pw)/2+5,(ew-pw)/2-5);
               int gy=nova_limit(nova_gy,-(h-pupil_h)/2+3,(h-pupil_h)/2-3);
-              nova_rect(nova_iris[i],x+gx,y+gy,pw,pupil_h);
+              nova_frect(nova_iris[i],x+gx,y+gy,pw,pupil_h);
               if(!agent_codex) { gl_x=x+gx; gl_y=y+gy; gl_s=pw<pupil_h?pw:pupil_h; }
             }
           else
@@ -4070,17 +4113,17 @@ static void nova_blink(lv_timer_t *timer)
               int d=nova_limit(h-21,8,50);
               int gx=nova_limit(nova_gx,-(ew-d)/2+5,(ew-d)/2-5);
               int gy=nova_limit(nova_gy,-(h-d)/2+3,(h-d)/2-3);
-              nova_rect(nova_iris[i],x+gx,y+gy,d,d);
+              nova_frect(nova_iris[i],x+gx,y+gy,d,d);
               gl_x=x+gx; gl_y=y+gy; gl_s=d;
             }
         }
-      bool glint=gl_s>=14 && !sleepy && !annoyed;
+      bool glint=gl_s>=14 && !sleepy && !annoyed && !nova_pixel;
       nova_show(nova_glint[i][0],glint); nova_show(nova_glint[i][1],glint);
       if(glint)
         {
           int big=nova_limit(gl_s*30/100,5,14), small=nova_limit(gl_s*13/100,3,6);
-          nova_rect(nova_glint[i][0],gl_x-gl_s/5,gl_y-gl_s/5,big,big);
-          nova_rect(nova_glint[i][1],gl_x+gl_s/5,gl_y+gl_s/6,small,small);
+          nova_frect(nova_glint[i][0],gl_x-gl_s/5,gl_y-gl_s/5,big,big);
+          nova_frect(nova_glint[i][1],gl_x+gl_s/5,gl_y+gl_s/6,small,small);
         }
       bool brow=(focused||worried||surprised) && !happy && !sleepy;
       nova_show(nova_brow[i],brow);nova_show(nova_browcut[i],brow);
@@ -4091,11 +4134,11 @@ static void nova_blink(lv_timer_t *timer)
         {
           int bw=agent_style?agent_style->brow_w:54;
           int bh=agent_codex?9:13;
-          nova_rect(nova_brow[i],x,by,bw,bh);
-          nova_rect(nova_browcut[i],x,by+(agent_codex?3:5),bw-6,bh);
+          nova_frect(nova_brow[i],x,by,bw,bh);
+          nova_frect(nova_browcut[i],x,by+(agent_codex?3:5),bw-6,bh);
         }
       nova_show(nova_cheek[i],happy && !agent_codex && vis_cfg.v[V_THEME]!=1 && vis_cfg.v[V_THEME]!=4);
-      if(happy) nova_rect(nova_cheek[i],x+(i==0?-43:43),y+43,28,8);
+      if(happy) nova_frect(nova_cheek[i],x+(i==0?-43:43),y+43,28,8);
     }
   int my=165+nova_lift+pose.dy;
   int mh=state==N_SPEAKING?6+(int)(vis_audio_level*vis_cfg.v[V_SPEECH]/300u):nova_curve==0?26:14+ (nova_curve<0?-nova_curve:nova_curve);
@@ -4103,8 +4146,8 @@ static void nova_blink(lv_timer_t *timer)
   if(codex_line) mh=8;
   if(stopping) mh=8;
   int mx=240+pose.dx, mwid=nova_limit(nova_mw,4,120);
-  nova_rect(nova_mouth,mx,my,mwid,mh);
-  nova_rect(nova_cut,mx,my-nova_curve,nova_limit(mwid-8,8,80),nova_limit(mh-7,5,45));
+  nova_frect(nova_mouth,mx,my,mwid,mh);
+  nova_frect(nova_cut,mx,my-nova_curve,nova_limit(mwid-8,8,80),nova_limit(mh-7,5,45));
   nova_show(nova_cut,state!=N_SPEAKING && !codex_line && !stopping);
   /* v0.9.8: hand gestures. Stop in front of the mouth; wait / no / ok beside the face. */
   struct nova_hand_shape hsh={0,0,{0,0,0,0},false,true};
@@ -4121,15 +4164,15 @@ static void nova_blink(lv_timer_t *timer)
       static const int fx[4]={-17,-6,5,16};
       bool front=nova_hand_kind==NG_STOP;
       int hx=front?mx:424+pose.dx+hsh.wag, base=front?176+pose.dy:150+pose.dy;
-      nova_rect(nova_hand[0],hx,base,46*hs/100,38*hs/100);
+      nova_frect(nova_hand[0],hx,base,46*hs/100,38*hs/100);
       for(int f=0;f<4;f++)
         {
           int hgt=hsh.finger[f]*hs/100;
-          nova_rect(nova_hand[1+f],hx+fx[f]*hs/100,base-17*hs/100-hgt/2,9*hs/100+1,hgt);
+          nova_frect(nova_hand[1+f],hx+fx[f]*hs/100,base-17*hs/100-hgt/2,9*hs/100+1,hgt);
         }
-      if(hsh.thumb_side) nova_rect(nova_hand[5],hx-27*hs/100,base+2*hs/100,20*hs/100,9*hs/100+1);
-      else nova_rect(nova_hand[5],hx-25*hs/100,base-22*hs/100,9*hs/100+1,16*hs/100+1);
-      if(hsh.ring) { int d=20*hs/100+2; nova_rect(nova_okring,hx-21*hs/100,base-31*hs/100,d,d); }
+      if(hsh.thumb_side) nova_frect(nova_hand[5],hx-27*hs/100,base+2*hs/100,20*hs/100,9*hs/100+1);
+      else nova_frect(nova_hand[5],hx-25*hs/100,base-22*hs/100,9*hs/100+1,16*hs/100+1);
+      if(hsh.ring) { int d=20*hs/100+2; nova_frect(nova_okring,hx-21*hs/100,base-31*hs/100,d,d); }
     }
   /* v0.9.8: music notes float up while NOVA dances. */
   for(int n=0;n<2;n++)
@@ -4139,8 +4182,8 @@ static void nova_blink(lv_timer_t *timer)
         {
           uint32_t p=(now-nova_react_at+(uint32_t)n*900u)%1800u;
           int ny=72-(int)(p*55u/1800u), nx=(n?432:48)+((p/300u)%2u?4:-4);
-          nova_rect(nova_note[n][0],nx,ny,12,9);
-          nova_rect(nova_note[n][1],nx+5,ny-9,2,18);
+          nova_frect(nova_note[n][0],nx,ny,12,9);
+          nova_frect(nova_note[n][1],nx+5,ny-9,2,18);
         }
     }
   /* v0.9.8: thinking cues. Claude/NOVA: three bouncing dots; Codex: a scan line. */
@@ -4153,16 +4196,21 @@ static void nova_blink(lv_timer_t *timer)
         {
           uint32_t p=(now+(uint32_t)i*150u)%900u;
           int bounce=p<450u?(int)(p*7u/450u):(int)((900u-p)*7u/450u);
-          nova_rect(nova_dot[i],384+i*15+pose.dx,34-bounce+pose.dy,8,8);
+          nova_frect(nova_dot[i],384+i*15+pose.dx,34-bounce+pose.dy,8,8);
         }
     }
   bool scan=thinking && agent_codex;
+  /* v1.1 working face: keys light up under NOVA while an agent works. */
+  nova_typing(now,!annoyed && !sleepy && !stopping && state!=N_SPEAKING && vis_activity==VA_CODING &&
+    (state==N_CODING || state==N_RUNNING || state==N_TESTING || state==N_THINKING ||
+     (nova_cs_visible && nova_cs.state==NCS_WORKING)),
+    nova_cs_visible && nova_cs.agent==NCS_CODEX?NA_CODEX:nova_cs_visible && nova_cs.agent==NCS_CLAUDE?NA_CLAUDE:nova_agent);
   nova_show(nova_scan,scan);
   if(scan)
     {
       uint32_t p=now%1600u;
       int off=p<800u?(int)(p*60u/800u):(int)((1600u-p)*60u/800u);
-      nova_rect(nova_scan,240+pose.dx,y-30+off,300,3);
+      nova_frect(nova_scan,240+pose.dx,y-30+off,300,3);
     }
   /* v0.9.8 Arena: FPS value flashes red on a drop. */
   {
@@ -4175,7 +4223,7 @@ static void nova_blink(lv_timer_t *timer)
   if(gaming_hot)
     {
       int dy; unsigned opa=nova_sweat(now,&dy);
-      nova_rect(nova_sweat_drop,398+pose.dx,50+dy+pose.dy,9,13);
+      nova_frect(nova_sweat_drop,398+pose.dx,50+dy+pose.dy,9,13);
       if(opa/16u!=nova_sweat_opa/16u){lv_obj_set_style_bg_opa(nova_sweat_drop,(lv_opa_t)opa,0);nova_sweat_opa=opa;}
     }
   /* v0.9.8 Arena: victory confetti (achievements, "I won"). */
@@ -4184,7 +4232,7 @@ static void nova_blink(lv_timer_t *timer)
       int cx=0,cy=0;
       bool on=nova_win_at && nova_confetti((unsigned)i,now-nova_win_at,&cx,&cy) && cy<196;
       nova_show(nova_conf[i],on);
-      if(on) nova_rect(nova_conf[i],cx,cy,i%3?6:4,i%2?4:7);
+      if(on) nova_frect(nova_conf[i],cx,cy,i%3?6:4,i%2?4:7);
     }
   if(nova_win_at && now-nova_win_at>=1600u) nova_win_at=0;
   /* v0.9.8: Zzz rising while NOVA sleeps. */
@@ -4196,7 +4244,7 @@ static void nova_blink(lv_timer_t *timer)
       nova_show(nova_zzz_label[i],dozing && opa>0);
       if(dozing)
         {
-          lv_obj_set_pos(nova_zzz_label[i],392+i*13,48-i*9+dy);
+          lv_obj_set_pos(nova_zzz_label[i],nova_fx(392+i*13),nova_fy(48-i*9+dy));
           if(opa/16u!=nova_zzz_opa[i]/16u){lv_obj_set_style_text_opa(nova_zzz_label[i],(lv_opa_t)opa,0);nova_zzz_opa[i]=opa;}
         }
     }
@@ -4465,6 +4513,30 @@ int main(int argc, FAR char *argv[])
         int v[3];if(!nova_parse_gameextras(argv[3],v))goto visual_error;
         pthread_mutex_lock(&nova_stats_lock);memcpy(nova_game_extra_pending,v,sizeof(v));nova_game_extra_received=true;pthread_mutex_unlock(&nova_stats_lock);
         printf("NOVA GAMEEXTRAS: %s\n",argv[3]);return 0;
+      }
+      if(argc==4 && g_home_running && !strcmp(argv[2],"daysum")){
+        if(!strcmp(argv[3],"status")){printf("NOVA DAYSUM READY V1\n");return 0;}
+        struct nova_daysum ds;if(!nova_parse_daysum(argv[3],&ds))goto visual_error;
+        pthread_mutex_lock(&nova_stats_lock);nova_ds_pending=ds;nova_ds_received=true;pthread_mutex_unlock(&nova_stats_lock);
+        printf("NOVA DAYSUM OK\n");return 0;
+      }
+      if(argc==4 && g_home_running && !strcmp(argv[2],"gameinfo")){
+        if(!strcmp(argv[3],"status")){printf("NOVA GAMEINFO READY V1\n");return 0;}
+        struct nova_gameinfo gi;if(!nova_parse_gameinfo(argv[3],&gi))goto visual_error;
+        pthread_mutex_lock(&nova_stats_lock);nova_gm_pending=gi;nova_gm_received=true;pthread_mutex_unlock(&nova_stats_lock);
+        printf("NOVA GAMEINFO OK\n");return 0;
+      }
+      if(argc==4 && g_home_running && !strcmp(argv[2],"tokens")){
+        if(!strcmp(argv[3],"status")){printf("NOVA TOKENS READY V1\n");return 0;}
+        struct nova_tokens tk;if(!nova_parse_tokens(argv[3],&tk))goto visual_error;
+        pthread_mutex_lock(&nova_stats_lock);nova_tok_pending=tk;nova_tok_received=true;pthread_mutex_unlock(&nova_stats_lock);
+        printf("NOVA TOKENS OK %lu\n",tk.today);return 0;
+      }
+      if(argc==4 && g_home_running && !strcmp(argv[2],"codestats")){
+        if(!strcmp(argv[3],"status")){printf("NOVA CODESTATS READY V1\n");return 0;}
+        struct nova_codestats cs;if(!nova_parse_codestats(argv[3],&cs))goto visual_error;
+        pthread_mutex_lock(&nova_stats_lock);nova_cs_pending=cs;nova_cs_received=true;pthread_mutex_unlock(&nova_stats_lock);
+        printf("NOVA CODESTATS: %s\n",argv[3]);return 0;
       }
       if(argc==4 && g_home_running && !strcmp(argv[2],"clock")){
         if(!strcmp(argv[3],"status")){printf("NOVA CLOCK READY V1\n");return 0;}

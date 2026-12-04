@@ -2,8 +2,46 @@
 
 Display versions are what runs on the NOVA screen. The Bridge is versioned alongside it.
 
-## Unreleased
-- NOVA is now presented as display-agnostic: any LVGL screen with USB serial can be a NOVA display.
+## v1.2.3 — Buttons and settings (2026-12-04)
+- The touch buttons sit in one column on the left, just above the quota line: MIC (tap: listen,
+  hold: "Hey Nova" on/off), sound (tap: mute, hold: settings) and settings. The small face moved right
+  to make room.
+- Removed: the "+" interaction menu (Love, Joke, Dance, Celebrate, Talk, mode buttons) and the "Zz"
+  button. Swipe down still opens settings; double tap still talks.
+- One settings page in Danish or English: status line (light, volume, Bridge, microphone, version),
+  light −/+, volume −/+, theme, auto-hide, "Hey Nova", test sound, reset face, screen off. Light and
+  volume are saved to the SD card when the page closes.
+
+## v1.2.2 — Idle screen (2026-12-04)
+- Idle uses the same half-and-half layout: small pixel NOVA on the left; clock, date and weather on the
+  right, and under them **today**: time coded, jobs done, tokens and time played. The quota line stays
+  at the bottom.
+- New command `home visual daysum D,W,K,G`, sent by the Bridge in every mode.
+
+## v1.2.1 — Gaming screen (2026-12-04)
+- Gaming uses the half-and-half layout: the face with headphones on the left; on the right the game name,
+  the session timer and start time, big FPS with the 1 % low, an FPS graph (last ~2 minutes), session
+  average FPS, GPU peak and time played today. CPU, GPU, RAM and VRAM in one line at the bottom.
+- New command `home visual gameinfo S,T,A,M,NAME`. The Bridge keeps today's play time in
+  `gaming-stats.json`.
+
+## v1.2 — Token meter and pixel face (2026-12-03)
+- The Bridge counts tokens from the Claude Code and Codex session logs (input, cache and output; Claude
+  messages de-duplicated, sub-agents count toward their session): per prompt, per session, today and
+  7 days, plus an hourly chart for today. History is kept in `token-history.json`.
+- Coding mode: the face shrinks to the left half in a minimalist pixel style (4 px grid, square corners,
+  no gradients) and the token meter fills the right half. The quota bar is one 24 px line.
+- Fix: the typing keys no longer overlap the mouth.
+- New command `home visual tokens G,H,P,S,D,W,h0..h23`.
+
+## v1.1 — Coding stats (2026-12-03)
+- A status line on the coding screen: working/waiting state and timer, jobs done, approved, waiting
+  and errors. Typing keys light up under NOVA while an agent works. New command
+  `home visual codestats D,A,P,E,S,T,G,W`.
+- NOVA no longer reads agent answers aloud. It says one short sentence when an agent needs you, has
+  finished or has failed, and stays silent while it works and while you game.
+- Bridge: keeps Claude usage tracking switched on in the VS Code extension settings (wrapper guard).
+- NOVA is presented as display-agnostic: any LVGL screen with USB serial can be a NOVA display.
   The tested NuttX device is a reference integration in `display/reference-nuttx/`.
 - Bridge: `device.txt` selects the display by COM port or USB ID (default `1209:0002`), and its
   messages no longer name a specific device.

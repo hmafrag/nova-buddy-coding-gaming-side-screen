@@ -154,6 +154,8 @@ func main() {
 	initMemory()
 	initVoice()
 	initListen()
+	initCodingStats()
+	initGameStats()
 	wg.Add(11)
 	go updateWorker()
 	go pulseWorker()
@@ -169,6 +171,10 @@ func main() {
 	go gamingWorker()
 	wg.Add(1)
 	go weatherWorker() // v1.0 idle clock: Open-Meteo weather, only when a city is set
+	wg.Add(1)
+	go claudeWrapperGuard() // v1.0.2: keep Claude usage tracking enabled in VS Code
+	wg.Add(1)
+	go tokenWorker() // v1.2: token meter (prompt / session / today / 7 days)
 	tray()
 	if restartBridge {
 		recoveryExitIntent("restart")
@@ -558,6 +564,26 @@ func runPort(h syscall.Handle, p string, reactions *reactionEngine, configInfo s
 	var quotaResetAt time.Time
 	gameExtrasReady := visualReady && command(h, "home visual gameextras status", "NOVA GAMEEXTRAS READY V1") == nil
 	var gameExtrasAt time.Time
+	// v1.1 coding statistics line on NOVA (firmware 1.1+).
+	codeStatsReady := visualReady && command(h, "home visual codestats status", "NOVA CODESTATS READY V1") == nil
+	modeLog("CODESTATS ready=" + strconv.FormatBool(codeStatsReady))
+	var codeStatsAt time.Time
+	lastCodeStats := ""
+	// v1.2 token meter on the right half of the coding screen (firmware 1.2+).
+	tokensReady := visualReady && command(h, "home visual tokens status", "NOVA TOKENS READY V1") == nil
+	modeLog("TOKENS display ready=" + strconv.FormatBool(tokensReady))
+	var tokensAt time.Time
+	lastTokens := ""
+	// v1.2.1 gaming screen: game name, session time, today's play time, average FPS, GPU peak.
+	gameInfoReady := visualReady && command(h, "home visual gameinfo status", "NOVA GAMEINFO READY V1") == nil
+	modeLog("GAMEINFO ready=" + strconv.FormatBool(gameInfoReady))
+	var gameInfoAt, gameObservedAt time.Time
+	lastGameInfo := ""
+	// v1.2.2 idle screen: today's summary (coded, jobs, tokens, played).
+	daySumReady := visualReady && command(h, "home visual daysum status", "NOVA DAYSUM READY V1") == nil
+	modeLog("DAYSUM ready=" + strconv.FormatBool(daySumReady))
+	var daySumAt time.Time
+	lastDaySum := ""
 	// v1.0 idle clock: the device RTC is not set, so the Bridge sends time + UTC offset.
 	clockReady := visualReady && command(h, "home visual clock status", "NOVA CLOCK READY V1") == nil
 	weatherReady := visualReady && command(h, "home visual weather status", "NOVA WEATHER READY V1") == nil
@@ -623,6 +649,7 @@ func runPort(h syscall.Handle, p string, reactions *reactionEngine, configInfo s
 		ack := fmt.Sprintf("NOVA RX: CPU=%d GPU=%d RAM=%d", cpu, g, ram)
 		ct, sensorStatus := cpuTemperature()
 		gt, gpuSource := gpuTemperature(temp)
+		gpuTempNow.Store(int32(gt))
 		updateHardwareVoice(ct, gt, ram, gameFPS())
 		claudeQuota := map[string]quotaReading{}
 		if raw, e := os.ReadFile(filepath.Join(root, "claude-quota.json")); e == nil {
@@ -744,6 +771,79 @@ func runPort(h syscall.Handle, p string, reactions *reactionEngine, configInfo s
 			quotaResetAt = time.Time{}
 		}
 
+		if codeStatsReady && displayMode == "coding" && time.Since(codeStatsAt) >= time.Second {
+			w := codingTracker.wire(time.Now())
+			// The timer counts on NOVA itself: resend when anything else changes, or every 10 s.
+			key := codeStatsKey(w)
+			if key != lastCodeStats || time.Since(codeStatsAt) >= 10*time.Second {
+				codeStatsAt = time.Now()
+				if e := fastVoiceExchange(h, "home visual codestats "+w, "NOVA CODESTATS: "+w); e != nil {
+					modeLog("CODESTATS ACK missing")
+					lastCodeStats = ""
+				} else {
+					if key != lastCodeStats {
+						modeLog("CODESTATS " + w)
+					}
+					lastCodeStats = key
+				}
+			}
+		} else if displayMode != "coding" {
+			lastCodeStats = ""
+		}
+		saveCodingStats()
+		if tokensReady && displayMode == "coding" && time.Since(tokensAt) >= 3*time.Second {
+			snap := tokenTracker.snapshot(time.Now())
+			w := tokenWire(snap)
+			if w != lastTokens || time.Since(tokensAt) >= 15*time.Second {
+				tokensAt = time.Now()
+				// NOVA confirms with today's total (thousands), the last value on its line.
+				if e := fastVoiceExchange(h, "home visual tokens "+w, "NOVA TOKENS OK "+strconv.FormatInt(kTok(snap.Today), 10)); e != nil {
+					modeLog("TOKENS ACK missing")
+					lastTokens = ""
+				} else {
+					lastTokens = w
+				}
+			}
+		} else if displayMode != "coding" {
+			lastTokens = ""
+		}
+		if time.Since(gameObservedAt) >= time.Second {
+			gameObservedAt = time.Now()
+			observeGame(gameObservedAt)
+		}
+		if daySumReady && time.Since(daySumAt) >= 10*time.Second {
+			now := time.Now()
+			w := daySumWire(codingTracker.wire(now), tokenTracker.snapshot(now).Today, gameTracker.playedMinutes(now))
+			if w != lastDaySum || now.Sub(daySumAt) >= 45*time.Second {
+				daySumAt = now
+				if e := fastVoiceExchange(h, "home visual daysum "+w, "NOVA DAYSUM OK"); e != nil {
+					modeLog("DAYSUM ACK missing")
+					lastDaySum = ""
+				} else {
+					lastDaySum = w
+				}
+			}
+		}
+		if gameInfoReady && displayMode == "gaming" && time.Since(gameInfoAt) >= 5*time.Second {
+			if w, ok := gameTracker.wire(time.Now()); ok {
+				// NOVA counts the session timer itself; resend on change of anything else, or every 20 s.
+				key := w[strings.Index(w, ","):]
+				if key != lastGameInfo || time.Since(gameInfoAt) >= 20*time.Second {
+					gameInfoAt = time.Now()
+					if e := fastVoiceExchange(h, "home visual gameinfo "+w, "NOVA GAMEINFO OK"); e != nil {
+						modeLog("GAMEINFO ACK missing")
+						lastGameInfo = ""
+					} else {
+						if key != lastGameInfo {
+							modeLog("GAMEINFO " + w)
+						}
+						lastGameInfo = key
+					}
+				}
+			}
+		} else if displayMode != "gaming" {
+			lastGameInfo = ""
+		}
 		if gameExtrasReady && displayMode == "gaming" && time.Since(gameExtrasAt) >= 5*time.Second {
 			gameExtrasAt = time.Now()
 			vr := int(vramPercent.Load())
@@ -791,16 +891,15 @@ func runPort(h syscall.Handle, p string, reactions *reactionEngine, configInfo s
 			autonomy.event(now, ev.Source, ev.State)
 			deferAutonomous(12*time.Second, "agent event")
 			processedEvent = true
-			if ev.Text != "" {
+			// v1.1: NOVA no longer reads agent messages aloud. It speaks only when an
+			// agent needs you, finished its job or failed (decided by the statistics).
+			if ev.Note.failed && ev.State == "warning" && ev.Text != "" {
+				ev.Text = agentExcerpt(ev.Text) // NOVA's own usage-limit sentence
 				if err := submitAgentSpeech(ev); err != nil {
-					mu.Lock()
-					if logFile != nil {
-						fmt.Fprintln(logFile, now.Format(time.RFC3339), "AGENT VOICE skipped:", err)
-					}
-					mu.Unlock()
+					_ = submitVoice(codingVoice(vcfg, ev.Source, ev.State, ev.Note))
 				}
 			} else {
-				_ = submitVoice(voiceAI(vcfg, ev.Source, ev.State))
+				_ = submitVoice(codingVoice(vcfg, ev.Source, ev.State, ev.Note))
 			}
 			mu.Lock()
 			if logFile != nil {
@@ -826,7 +925,22 @@ func runPort(h syscall.Handle, p string, reactions *reactionEngine, configInfo s
 				os.Remove(f)
 				continue
 			}
-			if (ev.Source == "codex" || ev.Source == "claude") && (displayMode != "coding" || ev.State == "success") {
+			agentHook := ev.Source == "codex" || ev.Source == "claude"
+			var hookNote statsResult
+			if agentHook {
+				// v1.1: a failed tool call is part of normal work, not a failed job
+				// (real failures arrive from the transcripts).
+				if ev.State == "error" {
+					ev.State = "running"
+				}
+				if ev.State != "success" {
+					hookNote = codingTracker.observe(ev.Source, ev.State, false, false, true, time.Time{}, time.Now())
+				}
+			}
+			if agentHook && displayMode != "coding" && displayMode != "gaming" && hookNote.needsYou {
+				_ = submitVoice(codingVoice(vcfg, ev.Source, ev.State, hookNote)) // needs you, even outside coding mode
+			}
+			if agentHook && (displayMode != "coding" || ev.State == "success") {
 				os.Remove(f)
 				mu.Lock()
 				if logFile != nil {
@@ -841,6 +955,9 @@ func runPort(h syscall.Handle, p string, reactions *reactionEngine, configInfo s
 			}
 			os.Remove(f)
 			p := voiceAI(vcfg, ev.Source, ev.State)
+			if agentHook {
+				p = codingVoice(vcfg, ev.Source, ev.State, hookNote)
+			}
 			pause := autonomousEventPause(ev.Source, ev.State, p)
 			processedEvent = pause > 0
 			if processedEvent {

@@ -595,10 +595,18 @@ func voiceWorker() {
 	defer wg.Done()
 	defer closeHeart()
 	// Load once at startup and warm the short wake acknowledgement without playing it.
-	warm, cancel := context.WithTimeout(context.Background(), 45*time.Second)
-	wl := currentVoiceConfig().Language
-	_, _ = prepareHeart(warm, novaText(wl, "Yes, boss?"), ownLang(wl))
-	cancel()
+	// While a game runs no TTS model is loaded or used (see gameVoiceCheck).
+	gamePaused := gameRunning()
+	if gamePaused {
+		recoveryLog("Game running at start: voice generation paused")
+	} else {
+		warm, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+		wl := currentVoiceConfig().Language
+		_, _ = prepareHeart(warm, novaText(wl, "Yes, boss?"), ownLang(wl))
+		cancel()
+	}
+	gameTick := time.NewTicker(3 * time.Second)
+	defer gameTick.Stop()
 	for {
 		select {
 		case <-stop:
@@ -615,6 +623,9 @@ func voiceWorker() {
 			select {
 			case <-stop:
 				return
+			case <-gameTick.C:
+				gamePaused = gameVoiceCheck(gamePaused)
+				continue
 			case j = <-urgentAgentJobs:
 			case j = <-voiceJobs:
 			case j = <-autoJobs:
