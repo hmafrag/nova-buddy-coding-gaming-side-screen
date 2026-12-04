@@ -1,9 +1,10 @@
 /* All objects created once, UI thread only.
  * v1.2.3: three buttons on the left under NOVA, just above the usage line
  * (MIC, sound, settings). The + menu and the Zz button are gone. One settings
- * page covers the screen above the usage line (480x248). */
+ * page covers the screen above the usage line (480x248).
+ * v1.2.4: battery indicator top-left + charging animation (nova_battery_ui.inc). */
 #include "nova_touch.h"
-#define NOVA_FW_VERSION "v1.2.3"
+#define NOVA_FW_VERSION "v1.2.4"
 static struct nt_mailbox nt_mail;
 static lv_obj_t *nt_buttons[3],*nt_menu,*nt_mute_label,*nt_status,*nt_title;
 static lv_obj_t *nt_mic_label;
@@ -26,6 +27,7 @@ static void nt_texts_set(bool force){
   lv_label_set_text(nt_texts[i].l,s);
  }
 }
+#include "nova_battery_ui.inc"
 static void nt_post_ui(unsigned event){pthread_mutex_lock(&nova_stats_lock);nt_post(&nt_mail,event,vis_clock_ms());pthread_mutex_unlock(&nova_stats_lock);}
 /* n: 0 closed, 1 settings. Light and volume go to the SD card when it closes. */
 static void nt_menu_show(int n){
@@ -75,10 +77,12 @@ static void nt_create(void){
  nt_buttons[0]=nt_button(nova_face,1,2,116,36,40,"MIC",&nt_mic_label);
  nt_buttons[1]=nt_button(nova_face,2,2,160,36,40,LV_SYMBOL_VOLUME_MAX,&nt_mute_label);
  nt_buttons[2]=nt_button(nova_face,3,2,204,36,40,LV_SYMBOL_SETTINGS,NULL);
+ nb_create();
  nt_menu=nova_shape(nova_face,0x101316);lv_obj_set_style_radius(nt_menu,0,0);lv_obj_set_size(nt_menu,480,248);lv_obj_set_pos(nt_menu,0,0);lv_obj_add_flag(nt_menu,LV_OBJ_FLAG_CLICKABLE);
  nt_button(nt_menu,30,430,4,43,34,LV_SYMBOL_CLOSE,NULL);
  nt_title=nova_bar_label(nt_menu,&nova_font_da16,0xd8dce0,10,10);
  nt_status=nova_bar_label(nt_menu,&nova_font_da14,0x9ca5ab,10,42);
+ nb_menu_label=nova_bar_label(nt_menu,&nova_font_da14,0x9ca5ab,200,14);
  for(int i=0;i<4;i++){static const char *da[]={"Lys -","Lys +","Lyd -","Lyd +"},*en[]={"Light -","Light +","Vol -","Vol +"};nt_text_button(20+i,10+i*116,68,110,da[i],en[i]);}
  nt_text_button(25,10,122,110,"Tema","Theme");
  nt_text_button(24,126,122,110,"Skjul","Hide");
@@ -86,6 +90,7 @@ static void nt_create(void){
  nt_text_button(28,358,122,110,"Test lyd","Test sound");
  nt_text_button(26,10,176,226,"Nulstil ansigt","Reset face");
  nt_text_button(29,242,176,226,"Sluk sk\xc3\xa6rm","Screen off");
+ nb_create_big();
  nt_last=lv_tick_get();nt_menu_show(0);
 }
 static void nt_tick(uint32_t now){
@@ -95,6 +100,7 @@ static void nt_tick(uint32_t now){
  static int old_mic=-1,old_mute=-1;int mic=nt_mic_on?2:linked?1:0,muted=g_volume==0;
  if(mic!=old_mic){lv_label_set_text(nt_mic_label,mic==2?"MIC*":mic==1?"MIC":"--");old_mic=mic;}
  if(muted!=old_mute){lv_label_set_text(nt_mute_label,muted?LV_SYMBOL_MUTE:LV_SYMBOL_VOLUME_MAX);old_mute=muted;}
+ nb_tick(now);
  static uint32_t refreshed;static bool once;
  if(nt_menu_id&&(now-refreshed>=500u||!once)){
   once=true;refreshed=now;bool da=nt_da();char b[112];
@@ -102,6 +108,7 @@ static void nt_tick(uint32_t now){
    da?"Lys":"Light",vis_backlight_saved>0?vis_backlight_saved:backlight_get(),da?"Lyd":"Volume",g_volume,
    linked?"online":"offline",nt_mic_on?(da?"til":"on"):(da?"fra":"off"));
   nova_label_set(nt_status,b);
+  nb_menu_text();
   nt_texts_set(false);
  }
 }

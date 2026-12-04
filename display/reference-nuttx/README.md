@@ -10,7 +10,8 @@ This folder only adds NOVA on top:
 | File | What |
 |---|---|
 | `install.sh` | Copies `display/face/` into the tree's `examples/nuvihome`, generates the voice clips header, applies the patch, and sets `CONFIG_LINE_MAX=512` and `CONFIG_LV_FONT_MONTSERRAT_12` |
-| `patches/nuttx-mt3351-power-telemetry.patch` | Adds battery current to `/dev/power`. Nothing else in the kernel changes |
+| `patches/nuttx-mt3351-power.patch` | Power driver only: switches the battery charger on (the port never did, so the battery did not charge), powers off below 3.40 V on battery, and adds battery current and charger state to `/dev/power` |
+| `patches/old/nuttx-mt3351-power-telemetry.patch` | The v1.0–v1.2.3 telemetry-only patch, kept so `install.sh` can upgrade a tree that has it |
 | `patches/apps-nuvihome-main.patch` | The NOVA changes to the launcher as a diff, for review |
 | `nova-full.defconfig` | Our complete NuttX configuration, for comparison |
 

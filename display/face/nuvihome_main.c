@@ -3736,7 +3736,13 @@ static void nova_hw_create(void)
           lv_obj_set_style_radius(nova_hw_fill[k],0,0);
           lv_obj_set_size(nova_hw_fill[k],1,4);lv_obj_set_pos(nova_hw_fill[k],left+62,10);
           nova_show(nova_hw_fill[k],false);
-          nova_reset_labels[k]=nova_hw_label(nova_coding_bar,"",left,5,1,true,0x9caab5);
+          /* v1.2.4: reset countdown takes turns with "42% [==]" in the same 64 px
+           * (opaque, so it covers the value and the mini bar underneath). */
+          nova_reset_labels[k]=nova_hw_label(nova_coding_bar,"",left+22,4,64,true,0xd8c9a0);
+          lv_obj_set_style_bg_color(nova_reset_labels[k],lv_color_hex(0x10181c),0);
+          lv_obj_set_style_bg_opa(nova_reset_labels[k],LV_OPA_COVER,0);
+          lv_obj_set_style_pad_top(nova_reset_labels[k],1,0);
+          lv_obj_set_height(nova_reset_labels[k],17);
           nova_show(nova_reset_labels[k],false);
         }
     }
@@ -3772,18 +3778,25 @@ static void nova_update_mode(uint32_t now)
   nova_tok_update(now);
   nova_gm_update(now,mode==VA_GAMING);
   nova_ip_update(now,mode==VA_DESKTOP);
-  if(mode!=VA_CODING) return;
-  static int last[4]={-2,-2,-2,-2};
+  /* v1.2.4: the usage line shows in coding and desktop mode; every 5 s each
+   * "5H 42% [==]" turns into "5H <refresh> 2t13m" (time until that quota
+   * resets) for 5 s. A quota without a fresh countdown keeps its percent. */
+  bool usage=mode==VA_CODING || mode==VA_DESKTOP;
+  bool turn=usage && ((now/5000u)&1u);
+  bool da=nova_time.valid?nova_time.da:true;
+  static int last[4]={-2,-2,-2,-2},last_da=-1;
+  if(da!=last_da){last_da=da;for(int i=0;i<4;i++)last[i]=-2;}
   for(int i=0;i<4;i++)
     {
-      int mins=nova_reset_remaining(nova_resets[i],now-nova_reset_at);
-      if(mins==last[i]) continue;
+      int mins=usage?nova_reset_remaining(nova_resets[i],now-nova_reset_at):-1;
+      nova_show(nova_reset_labels[i],turn && mins>=0);
+      if(mins==last[i] || mins<0) continue;
       last[i]=mins;
-      char buf[24];
-      if(mins<0) snprintf(buf,sizeof(buf),"Reset --");
-      else if(mins>=1440) snprintf(buf,sizeof(buf),"%dd %dh",mins/1440,(mins%1440)/60);
-      else if(mins>=60) snprintf(buf,sizeof(buf),"%dh %02dm",mins/60,mins%60);
-      else snprintf(buf,sizeof(buf),"%dm",mins);
+      const char *h=da?"t":"h";
+      char buf[32];
+      if(mins>=1440) snprintf(buf,sizeof(buf),LV_SYMBOL_REFRESH " %dd%d%s",mins/1440,(mins%1440)/60,h);
+      else if(mins>=60) snprintf(buf,sizeof(buf),LV_SYMBOL_REFRESH " %d%s%02dm",mins/60,h,mins%60);
+      else snprintf(buf,sizeof(buf),LV_SYMBOL_REFRESH " %dm",mins);
       lv_label_set_text(nova_reset_labels[i],buf);
     }
 }

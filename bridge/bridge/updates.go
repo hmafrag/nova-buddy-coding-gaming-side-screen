@@ -20,8 +20,8 @@ import (
 	"time"
 )
 
-const updateVersion = "1.2.3"
-const updateFirmware = "1.2.3"
+const updateVersion = "1.2.4"
+const updateFirmware = "1.2.4"
 const updateMaxEXE = 64 * 1024 * 1024
 const updateMaxManifest = 128 * 1024
 

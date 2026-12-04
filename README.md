@@ -20,7 +20,7 @@ sees your prompts or code.
 
 | Idle: clock, weather and your day | Coding: job stats and token meter |
 |---|---|
-| <img src="docs/images/idle-today.png" width="400" alt="Small pixel NOVA on the left; clock, date, weather and today's coded time, jobs, tokens and play time on the right; quota line at the bottom"> | <img src="docs/images/coding-tokens.png" width="400" alt="Codex face at work with typing keys; job counters on top; tokens per prompt, session, today and 7 days with an hourly chart"> |
+| <img src="docs/images/idle-today.png" width="400" alt="Small pixel NOVA on the left with a charging battery indicator above it; clock, date, weather and today's coded time, jobs, tokens and play time on the right; quota line at the bottom showing the time until each quota resets"> | <img src="docs/images/coding-tokens.png" width="400" alt="Codex face at work with typing keys; job counters on top; tokens per prompt, session, today and 7 days with an hourly chart"> |
 | **Gaming: session, FPS graph and hardware** | **Settings on the device** |
 | <img src="docs/images/gaming-panel.png" width="400" alt="Gaming face with headphones; game name, session timer, big FPS with 1% low, FPS graph, average FPS, GPU peak, played today; CPU, GPU, RAM and VRAM line"> | <img src="docs/images/settings-menu.png" width="400" alt="Settings page: light and volume, theme, auto-hide, Hey Nova, test sound, reset face, screen off"> |
 | **Success: jump, confetti and an OK hand** | **Love reaction** |
@@ -54,6 +54,10 @@ on the left and information on the right.*
   done, tokens and play time.
 - **Touch.** MIC, sound and settings buttons on the left, and a settings page for light, volume, theme,
   auto-hide, "Hey Nova", a test sound, resetting the face and turning the screen off.
+- **Usage at a glance.** Codex and Claude 5-hour and 7-day usage in one line at the bottom, alternating
+  with the time until each quota resets.
+- **Battery.** A pixel battery indicator with a charging animation. On the reference device NOVA also
+  runs the charger and powers off before the battery runs flat.
 
 ## How it fits together
 

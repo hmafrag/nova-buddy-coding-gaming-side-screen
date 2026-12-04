@@ -2,6 +2,27 @@
 
 Display versions are what runs on the NOVA screen. The Bridge is versioned alongside it.
 
+## v1.2.4 — Battery and reset times (2026-12-04)
+- **Battery fix (reference device).** The NuttX port only measured the battery and never switched the
+  charger on, so the battery did not charge while NOVA ran and could be drained flat. The kernel patch now
+  enables the MT3351 charger the way the original firmware does: precharge, then 225 mA (the stock value
+  on a PC USB port) up to 4.10 V. It keeps the stock safety limits: USB voltage 4.0–6.0 V, a
+  battery-temperature (NTC) window, 30 minutes per precharge phase and 8 hours in total. A fault keeps the
+  charger off until the cable is plugged in again.
+- On battery, the device powers itself off when the cell stays below 3.40 V for 30 s, so it cannot be
+  drained flat again.
+- `/dev/power` reports the charger state as well: `chg=` (off, pre, pre2, fast, cv, done, wait, fault),
+  `vbus_mv=`, `ntc_mv=`, `pstat=` and `chg_s=`.
+- **Battery indicator.** A small pixel battery with the percentage at the top left. It is green and
+  fills up in a loop while charging, amber or red when low, and blinks below 8 %. Plug in the cable, or
+  tap the battery, to see a big charging animation for 3 s. The settings page shows e.g.
+  "Batteri 45%  lader" (charging).
+- **Reset times are back.** The usage line alternates every 5 s between the percentages and the time
+  until each quota resets, e.g. `CODEX 5H ↻2t13m · 7D ↻5d21t`, for Codex and Claude, in coding and idle
+  mode. They had been hidden since the one-line bar in v1.2. The Bridge now sends the reset times in
+  every mode except gaming.
+- `install.sh` upgrades a tree that has the older telemetry-only kernel patch in place.
+
 ## v1.2.3 — Buttons and settings (2026-12-04)
 - The touch buttons sit in one column on the left, just above the quota line: MIC (tap: listen,
   hold: "Hey Nova" on/off), sound (tap: mute, hold: settings) and settings. The small face moved right

@@ -11,7 +11,8 @@ ties it to an app and a shell.
 | `nova_visual.h`, `nova_dual.h`, `nova_emotion.h`, `nova_touch.h`, `nova_voice_codec.h` | Protocol parsing, themes, moods, touch mailbox, ADPCM decoder | Yes |
 | `nova_font_da14.inc`, `nova_font_da16.inc` | Montserrat with æøå for LVGL | Yes (LVGL) |
 | `nova_codestats.h`, `nova_tokens.h`, `nova_gamepanel.h`, `nova_idlepanel.h` | Parsing and text for the coding stats, token meter, gaming panel and idle summary | Yes |
-| `nova_visual_ui.inc`, `nova_touch_ui.inc` | LVGL objects for bars, buttons and the settings page | LVGL |
+| `nova_battery.h` | Parses `/dev/power`; segments, colours and charging animation of the battery indicator | Yes |
+| `nova_visual_ui.inc`, `nova_touch_ui.inc`, `nova_battery_ui.inc` | LVGL objects for bars, buttons, the settings page and the battery indicator | LVGL |
 | `nova_codestats_ui.inc`, `nova_tokens_ui.inc`, `nova_gamepanel_ui.inc`, `nova_idlepanel_ui.inc` | The half-and-half layout, pixel style and the right-hand panels | LVGL |
 | `nova_native_voice.inc`, `nova_dynamic_voice.inc` | Built-in clips player, 4 × 64 KB streamed-speech queue | Needs a PCM output |
 | `nuvihome_main.c` | The app: face drawing (`nova_blink()`, 40 ms), state machine, bottom bars, `home …` shell commands | Tied to our test device |
@@ -59,7 +60,9 @@ cd ~/NOVA/nuvi52-nuttx/nuttxspace/nuttx && make -j$(nproc)
 
 The script does four things:
 
-1. It applies one small kernel patch, which adds battery current telemetry to `/dev/power`.
+1. It applies one kernel patch to the power driver. The patch switches the battery charger on, with the
+   original firmware's limits; without it the battery does not charge. It also adds battery current
+   and charger state to `/dev/power`. A tree with the older telemetry-only patch is upgraded.
 2. It copies `display/face/*` into the app, after backing up the old files.
 3. It generates the voice clips header.
 4. It sets the two options NOVA needs:

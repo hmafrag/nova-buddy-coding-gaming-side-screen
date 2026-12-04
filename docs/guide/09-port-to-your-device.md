@@ -28,7 +28,8 @@ Steps:
    touch).
 2. **Move the face.** Copy `display/face/`. In `nuvihome_main.c`, keep `nova_blink()`, the bar builders and
    the `home …` command handlers. Remove the test device's launcher tiles, GPS, `/dev/power` and
-   `/dev/tsinject`.
+   `/dev/tsinject`. Without `/dev/power` the battery indicator simply stays hidden; to keep it, provide a
+   line with `bat_pct=`, `ext=` and optionally `chg=` (see `nova_battery.h`).
 3. **Replace the shell.** On NuttX the commands arrive as NSH built-ins (`home …`). On Linux, read lines
    from the serial device in a thread and pass them to the same handler as `argc/argv`. The handlers
    already only set pending values under a mutex, and the UI thread applies them.

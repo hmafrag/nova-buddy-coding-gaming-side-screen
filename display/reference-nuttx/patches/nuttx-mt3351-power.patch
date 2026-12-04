@@ -1,0 +1,409 @@
+diff --git a/arch/arm/src/mt3351/mt3351_power.c b/arch/arm/src/mt3351/mt3351_power.c
+index 1e511498a5..c3a85dfd1b 100644
+--- a/arch/arm/src/mt3351/mt3351_power.c
++++ b/arch/arm/src/mt3351/mt3351_power.c
+@@ -10,13 +10,34 @@
+  *     set bit ch in +4, wait +0xc bit0 clear, raw = +0x10 + 4*ch (10 bit),
+  *     GPIO 53 high.  mV = (2800 raw + 512) / 1023; ch6 battery x2,
+  *     ch7 other side of the 0.2 ohm sense resistor x2.
+- * Nothing here writes the charger or PMU registers.
++ *     ch8 charger input (VBUS) x5, ch0 battery NTC x1.
++ *
++ * Charger (v1.2.4, GarminOS 4.00 static RE 2026-12-04, functions
++ * 0x1007479a init, 0x10074b2e state machine, 0x10075022 task).  Until
++ * v1.2.3 nothing enabled it, so the cell never charged under NOVA.
++ *   0x80061418  key: 0, 0xaf26, write the register, 0 (keyed writes)
++ *   0x80061378  bit1 charge enable, bits5-8 CC level (50 88 150 225 300
++ *               450 .. mA), bits9-13 CV (0,7 = 4.10 V), bit15   [keyed]
++ *   0x80061414  0xa250 | level << 1 | start: written low, ~110 us, high
++ *               on every pass while charging, 0xa256 when stopping
++ *   0x80061410  bits0-1 (0 in precharge 2), bit6+bit7 set while on USB
++ *   0x80061f04  NTC window (49 | 30 << 8), unlocked by 0x55 in 0x80061f00
++ *   0x80061420  bit1/bit2 fault, bit4 CV phase, bit12/bit13 precharge
++ *   0x80061428  bits0+1 both set = NTC fault
++ * Stock limits kept: VBUS 4.0-6.0 V, NTC 484-1481 mV, precharge 30 min
++ * per phase, 8 h in total; on a PC port GarminOS charges at 225 mA.
++ * A fault holds the charger off until the cable is plugged in again.
++ * On battery below 3.40 V for 30 s NOVA powers the unit off (a reset on
++ * battery powers it off) so the cell is not drained flat again.
+  *
+  * /dev/power, read -> one text line:
+- *   bat_mv=4100 bat_pct=92 ext=1 chg_ma=30 key=0 presses=3 longs=1 raw_mv=4105
++ *   bat_mv=4100 bat_pct=92 ext=1 chg_ma=30 key=0 presses=3 longs=1
++ *   raw_mv=4105 current_ma=30 sense_mv=4105 chg=fast vbus_mv=5050
++ *   ntc_mv=900 pstat=3d89 chg_s=120
+  * bat_mv/bat_pct are smoothed (see bat_update), raw_mv is the last reading.
+  * presses counts short presses (released < 1 s), longs counts holds that
+- * reached 1.5 s (counted while still held).
++ * reached 1.5 s (counted while still held).  chg is the charger state,
++ * chg_s the seconds spent in it.
+  ****************************************************************************/
+ 
+ #include <nuttx/config.h>
+@@ -36,6 +57,29 @@
+ #include "chip.h"
+ 
+ #define PSTAT      0x80061420u
++#define PSTAT2     0x80061428u
++#define CHR_CTRL   0x80061410u
++#define CHR_KICK   0x80061414u
++#define PMU_KEY    0x80061418u
++#define CHR_CON    0x80061378u
++#define CHR_E04    0x80061e04u
++#define NTC_KEY    0x80061f00u
++#define NTC_LIM    0x80061f04u
++#define KEY_VAL    0xaf26u
++#define KICK_BASE  0xa250u
++#define CC_LEVEL   3                     /* 225 mA, GarminOS on a PC port */
++#define VBUS_MIN   4000
++#define VBUS_MAX   6000
++#define NTC_MIN    484
++#define NTC_MAX    1481
++#define PRE_MAX_S  (30 * 60)
++#define TOTAL_MAX_S (8 * 3600)
++#define DONE_MV    4050                  /* full: CV reached ...        */
++#define DONE_MA    40                    /* ... and current tapered off */
++#define DONE_S     120
++#define RESUME_MV  3950                  /* GarminOS state 5 threshold  */
++#define CUTOFF_MV  3400
++#define CUTOFF_S   30
+ #define ADC(o)     (0x80034000u + (o))
+ #define DOUT1      0x80002310u
+ #define G53        (1u << 21)
+@@ -48,6 +92,25 @@
+ #define BAT_RISE   30                    /* samples per +1 % while on USB */
+ #define LONG_MS    1500
+ #define SHORT_MS   1000
++#define CHG_MS     100                   /* charger pass (GarminOS: 100) */
++
++enum chg_e
++{
++  CHG_OFF = 0,                           /* no USB power */
++  CHG_PRE,                               /* precharge, PSTAT bit13 */
++  CHG_PRE2,                              /* precharge 2, PSTAT bit12 */
++  CHG_FAST,                              /* constant current */
++  CHG_CV,                                /* constant voltage, PSTAT bit4 */
++  CHG_DONE,                              /* full, waits for RESUME_MV */
++  CHG_WAIT,                              /* VBUS or NTC out of range */
++  CHG_FAULT,                             /* timeout/fault: until replug */
++  CHG_N
++};
++
++static const char *const g_chg_name[CHG_N] =
++{
++  "off", "pre", "pre2", "fast", "cv", "done", "wait", "fault"
++};
+ 
+ struct pwr_s
+ {
+@@ -55,8 +118,16 @@ struct pwr_s
+   int      bat_raw;                      /* last 4-sample reading */
+   int      bat_pct;                      /* shown charge, -1 = not yet */
+   int      chg_ma;
++  int      current_ma;
++  int      sense_mv;
++  int      vbus_mv;
++  int      ntc_mv;
++  int      cur_filt;                     /* filtered current, mA << 4 */
+   bool     ext;
+   bool     key;
++  bool     sampled;                      /* vbus/ntc measured at least once */
++  uint8_t  chg;                          /* enum chg_e */
++  uint32_t chg_s;                        /* seconds in this state */
+   uint32_t presses;
+   uint32_t longs;
+ };
+@@ -100,7 +171,7 @@ static int adc_mv(int ch, int mul)
+       leave_critical_section(flags);
+     }
+ 
+-  return (int)((2800u * (sum / 4) + 512) / 1023) * mul;
++  return (int)((2800u * sum * mul + 2046u) / 4092u);
+ }
+ 
+ /* Li-ion open-circuit voltage -> charge (approximate, aged cell). */
+@@ -153,8 +224,40 @@ static void bat_update(void)
+   int s = adc_mv(7, 2);
+   int p;
+ 
++  static int low;
++
+   g_pwr.bat_raw = b;
+-  g_pwr.chg_ma  = (s - b) * 5 > 0 ? (s - b) * 5 : 0;
++  g_pwr.sense_mv = s;
++  g_pwr.current_ma = (s - b) * 5;
++  g_pwr.chg_ma = g_pwr.current_ma > 0 ?
++                 g_pwr.current_ma : 0;
++  g_pwr.vbus_mv = adc_mv(8, 5);
++  g_pwr.ntc_mv = adc_mv(0, 1);
++  if (!g_pwr.sampled)
++    {
++      g_pwr.cur_filt = g_pwr.current_ma << 4;
++      g_pwr.sampled = true;
++    }
++  else
++    {
++      g_pwr.cur_filt += ((g_pwr.current_ma << 4) - g_pwr.cur_filt) / 16;
++    }
++
++  /* Never drain the cell flat again: on battery, a reading that stays
++   * below CUTOFF_MV powers the unit off (2.5 V floor rejects junk).
++   */
++
++  if (!g_pwr.ext && b > 2500 && b < CUTOFF_MV)
++    {
++      if (++low >= CUTOFF_S)
++        {
++          up_systemreset();              /* on battery = power off */
++        }
++    }
++  else
++    {
++      low = 0;
++    }
+ 
+   if (g_pwr.ext != last_ext)
+     {
+@@ -206,10 +309,185 @@ static void bat_update(void)
+     }
+ }
+ 
++/* Keyed PMU write, as GarminOS does it (0x100745d8 and friends). */
++
++static void pmu_keyed(uint32_t reg, uint32_t clear, uint32_t set)
++{
++  irqstate_t flags = enter_critical_section();
++  uint32_t v = (getreg32(reg) & ~clear) | set;
++
++  putreg32(0, PMU_KEY);
++  putreg32(KEY_VAL, PMU_KEY);
++  putreg32(v, reg);
++  putreg32(0, PMU_KEY);
++  leave_critical_section(flags);
++}
++
++/* GarminOS charger init (0x1007479a), all writes in its order. */
++
++static void chr_init(void)
++{
++  irqstate_t flags;
++
++  pmu_keyed(CHR_CON, 1u << 1, 0);                  /* charger off */
++  pmu_keyed(CHR_E04, 0xff, 0);
++  flags = enter_critical_section();                /* NTC window */
++  putreg32((getreg32(NTC_KEY) & ~0xffu) | 0x55, NTC_KEY);
++  putreg32((getreg32(NTC_LIM) & ~0x7f3fu) | (30u << 8) | 49u, NTC_LIM);
++  putreg32(0, NTC_KEY);
++  leave_critical_section(flags);
++  pmu_keyed(CHR_E04, 0xff, 0);
++  modifyreg32(CHR_CTRL, 3, 0);
++  pmu_keyed(CHR_CON, 0xfu << 5, 0);                /* CC level 0 */
++  pmu_keyed(CHR_CON, 1u << 15, 0);
++  pmu_keyed(CHR_CON, (3u << 9) | (7u << 11), 7u << 11);   /* CV 4.10 V */
++}
++
++static void chr_on(int phase)
++{
++  uint32_t t;
++
++  modifyreg32(CHR_CTRL, 0x80, 0xc0);               /* 0x10074a08(1) */
++  if (phase == CHG_PRE2 && (getreg32(CHR_CTRL) & 3) != 0)
++    {
++      modifyreg32(CHR_CTRL, 3, 0);                 /* 0x10074670(0) */
++    }
++
++  if (phase == CHG_FAST &&
++      ((getreg32(CHR_CON) >> 5) & 0xf) != CC_LEVEL)
++    {
++      pmu_keyed(CHR_CON, 0xfu << 5, CC_LEVEL << 5);
++    }
++
++  if ((getreg32(CHR_CON) & (1u << 1)) == 0)
++    {
++      pmu_keyed(CHR_CON, 0, 1u << 1);              /* charge enable */
++    }
++
++  putreg32(KICK_BASE, CHR_KICK);                   /* 0x100748de(0, 0) */
++  putreg32(KICK_BASE, CHR_KICK);                   /* 0x100748de(1, 0) */
++  t = getreg32(TIMER2);
++  while (getreg32(TIMER2) - t < 101)
++    {
++    }
++
++  putreg32(KICK_BASE | 1, CHR_KICK);
++}
++
++static void chr_off(void)
++{
++  putreg32(KICK_BASE | (3u << 1), CHR_KICK);       /* 0x100748de(0, 3) */
++  if ((getreg32(CHR_CON) & (1u << 1)) != 0)
++    {
++      pmu_keyed(CHR_CON, 1u << 1, 0);
++    }
++}
++
++/* One charger pass every CHG_MS, a reduced GarminOS state machine:
++ * same inputs, phases and stock limits, minus its gauge bookkeeping.
++ */
++
++static void chr_step(bool second)
++{
++  static uint32_t pre_s;
++  static uint32_t total_s;
++  static uint32_t full_s;
++  uint32_t ps = getreg32(PSTAT);
++  uint32_t ps2 = getreg32(PSTAT2);
++  int next;
++
++  if (!g_pwr.ext)
++    {
++      next = CHG_OFF;
++      pre_s = total_s = full_s = 0;              /* a replug clears faults */
++    }
++  else if (g_pwr.chg == CHG_FAULT || !g_pwr.sampled)
++    {
++      next = g_pwr.sampled ? CHG_FAULT : CHG_WAIT;
++    }
++  else if ((ps & 6) != 0 ||                      /* GarminOS states 9, 14 */
++           g_pwr.vbus_mv < VBUS_MIN || g_pwr.vbus_mv > VBUS_MAX ||
++           g_pwr.ntc_mv < NTC_MIN || g_pwr.ntc_mv > NTC_MAX ||
++           (ps2 & 3) == 3)
++    {
++      next = CHG_WAIT;                           /* states 12, 14, 15 */
++    }
++  else if (g_pwr.chg == CHG_DONE && g_pwr.bat_raw >= RESUME_MV)
++    {
++      next = CHG_DONE;
++    }
++  else if (ps & (1u << 13))
++    {
++      next = CHG_PRE;
++    }
++  else if (ps & (1u << 12))
++    {
++      next = CHG_PRE2;
++    }
++  else if (ps & (1u << 4))
++    {
++      next = CHG_CV;
++    }
++  else
++    {
++      next = CHG_FAST;
++    }
++
++  if (second && next >= CHG_PRE && next <= CHG_CV)
++    {
++      if (next <= CHG_PRE2)
++        {
++          pre_s = next == g_pwr.chg ? pre_s + 1 : 0;
++        }
++
++      /* Full: at the CV voltage with the current tapered off. */
++
++      if (next >= CHG_FAST && g_pwr.bat_raw >= DONE_MV &&
++          (g_pwr.cur_filt >> 4) < DONE_MA)
++        {
++          full_s++;
++        }
++      else
++        {
++          full_s = 0;
++        }
++
++      if (++total_s > TOTAL_MAX_S || pre_s > PRE_MAX_S)
++        {
++          next = CHG_FAULT;                      /* states 23, 24, 25 */
++        }
++      else if (full_s > DONE_S)
++        {
++          next = CHG_DONE;
++          total_s = full_s = 0;
++        }
++    }
++
++  if (next != g_pwr.chg)
++    {
++      g_pwr.chg = next;
++      g_pwr.chg_s = 0;
++    }
++  else if (second)
++    {
++      g_pwr.chg_s++;
++    }
++
++  if (next >= CHG_PRE && next <= CHG_CV)
++    {
++      chr_on(next);
++    }
++  else
++    {
++      chr_off();
++    }
++}
++
+ static int pwr_thread(int argc, FAR char *argv[])
+ {
+   int held_ms = 0;
+   int bat_ms = BAT_MS;
++  int chg_ms = 0;
+   bool long_done = false;
+ 
+   for (; ; )
+@@ -240,10 +518,18 @@ static int pwr_thread(int argc, FAR char *argv[])
+       g_pwr.key = key;
+ 
+       bat_ms += POLL_MS;
++      chg_ms += POLL_MS;
+       if (bat_ms >= BAT_MS)
+         {
+           bat_ms = 0;
+           bat_update();
++          chr_step(true);
++          chg_ms = 0;
++        }
++      else if (chg_ms >= CHG_MS)
++        {
++          chg_ms = 0;
++          chr_step(false);
+         }
+ 
+       nxsig_usleep(POLL_MS * 1000);
+@@ -254,7 +540,7 @@ static int pwr_thread(int argc, FAR char *argv[])
+ 
+ static ssize_t pwr_read(FAR struct file *filep, FAR char *buf, size_t len)
+ {
+-  char tmp[128];
++  char tmp[256];
+   int n;
+ 
+   if (filep->f_pos > 0)
+@@ -264,10 +550,18 @@ static ssize_t pwr_read(FAR struct file *filep, FAR char *buf, size_t len)
+ 
+   n = snprintf(tmp, sizeof(tmp),
+                "bat_mv=%d bat_pct=%d ext=%d chg_ma=%d key=%d presses=%lu "
+-               "longs=%lu raw_mv=%d\n", g_pwr.bat_mv, g_pwr.bat_pct,
++               "longs=%lu raw_mv=%d current_ma=%d sense_mv=%d chg=%s "
++               "vbus_mv=%d ntc_mv=%d pstat=%04lx chg_s=%lu\n",
++               g_pwr.bat_mv, g_pwr.bat_pct,
+                g_pwr.ext, g_pwr.chg_ma, g_pwr.key,
+                (unsigned long)g_pwr.presses, (unsigned long)g_pwr.longs,
+-               g_pwr.bat_raw);
++               g_pwr.bat_raw,
++               g_pwr.current_ma,
++               g_pwr.sense_mv,
++               g_chg_name[g_pwr.chg < CHG_N ? g_pwr.chg : 0],
++               g_pwr.vbus_mv, g_pwr.ntc_mv,
++               (unsigned long)(getreg32(PSTAT) & 0xffff),
++               (unsigned long)g_pwr.chg_s);
+   if ((size_t)n > len)
+     {
+       n = len;
+@@ -289,6 +583,7 @@ int mt3351_power_initialize(void)
+ 
+   g_pwr.bat_pct = -1;
+   g_pwr.ext = (getreg32(PSTAT) & 8) != 0;
++  chr_init();
+   bat_update();
+   ret = register_driver("/dev/power", &g_pwr_fops, 0444, NULL);
+   if (ret < 0)

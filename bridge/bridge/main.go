@@ -755,7 +755,8 @@ func runPort(h syscall.Handle, p string, reactions *reactionEngine, configInfo s
 			visualReady = true
 			setVisualAvailable(true)
 		}
-		if quotaResetReady && displayMode == "coding" && moodSyncSpeechIdle() {
+		// The usage line (and its reset countdown) shows in coding and desktop mode.
+		if quotaResetReady && displayMode != "gaming" && moodSyncSpeechIdle() {
 			now := time.Now()
 			packed := dualQuotaWithClaude(&codexState, &sessionCodexState, claudeQuota, now)
 			if now.Sub(quotaResetAt) >= 20*time.Second || (packed != lastQuotaReset && now.Sub(quotaResetAt) >= 5*time.Second) {
@@ -767,7 +768,7 @@ func runPort(h syscall.Handle, p string, reactions *reactionEngine, configInfo s
 					modeLog("QUOTA RESET ACK missing; retry")
 				}
 			}
-		} else if displayMode != "coding" {
+		} else if displayMode == "gaming" {
 			quotaResetAt = time.Time{}
 		}
 

@@ -13,11 +13,20 @@ clips_mode="${1:-}"; clips_dir="${2:-}"
 nuttx="$tree/nuttxspace/nuttx"; app="$tree/nuttxspace/apps/examples/nuvihome"
 [ -d "$app" ] && [ -d "$nuttx/arch/arm/src/mt3351" ] || { echo "not a prepared nuvi52-nuttx tree: $tree" >&2; exit 1; }
 
-# 1. Kernel: battery current/sense telemetry in /dev/power (used by the hardware bar).
-if git -C "$nuttx" apply --check "$here/display/reference-nuttx/patches/nuttx-mt3351-power-telemetry.patch" 2>/dev/null; then
-  git -C "$nuttx" apply "$here/display/reference-nuttx/patches/nuttx-mt3351-power-telemetry.patch"; echo "kernel patch applied"
+# 1. Kernel: battery charger + battery telemetry in /dev/power (v1.2.4). Without it the
+#    port never switches the charger on and the battery does not charge.
+#    A tree with the older telemetry-only patch (v1.0-v1.2.3) is upgraded in place.
+pdir="$here/display/reference-nuttx/patches"
+power="$pdir/nuttx-mt3351-power.patch"; old="$pdir/old/nuttx-mt3351-power-telemetry.patch"
+if git -C "$nuttx" apply --check "$power" 2>/dev/null; then
+  git -C "$nuttx" apply "$power"; echo "kernel patch applied (charger + telemetry)"
+elif git -C "$nuttx" apply --check -R "$power" 2>/dev/null; then
+  echo "kernel patch already applied"
+elif git -C "$nuttx" apply --check -R "$old" 2>/dev/null; then
+  git -C "$nuttx" apply -R "$old"; git -C "$nuttx" apply "$power"
+  echo "kernel patch upgraded: telemetry-only -> charger + telemetry"
 else
-  echo "kernel patch already applied or does not fit (check manually)"
+  echo "kernel patch does not fit; apply $power by hand" >&2
 fi
 
 # 2. App: the NOVA launcher face (replaces examples/nuvihome/nuvihome_main.c, adds nova_*).
