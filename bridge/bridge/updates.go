@@ -21,7 +21,7 @@ import (
 )
 
 const updateVersion = "1.2.3"
-const updateFirmware = "1.0"
+const updateFirmware = "1.2.3"
 const updateMaxEXE = 64 * 1024 * 1024
 const updateMaxManifest = 128 * 1024
 
